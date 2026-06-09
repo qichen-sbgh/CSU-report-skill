@@ -9,6 +9,7 @@ reports, course reports, practice reports, graduation theses, and course design 
 """
 
 import os
+import re
 import sys
 from typing import Dict, List, Optional, Any
 from datetime import datetime
@@ -387,17 +388,51 @@ class CSUReportGenerator:
 
         return p
 
+    # Pattern for lines that should NOT have first-line indent:
+    # numbered lists (1. 2. 3.), test cases (测试1 -), bullet points (- / *)
+    _NO_INDENT_RE = re.compile(
+        r'^\s*(\d+[\.\、]|[•\-\*]|测试\s*\d)'
+    )
+
     def _add_body_text(self, text: str):
-        """Add body text with proper formatting."""
-        p = self.doc.add_paragraph()
-        p.paragraph_format.first_line_indent = Pt(24)  # 2 characters indent
-        p.paragraph_format.line_spacing = 1.5
+        """Add body text with proper formatting.
 
-        run = p.add_run(text)
-        run.font.name = FONTS['simSun']
-        run.font.size = Pt(FONT_SIZES['xiaosi'])
+        Lines that look like numbered lists, bullet points, or test cases
+        are rendered as separate paragraphs without first-line indent.
+        Normal paragraphs get a 2-character first-line indent.
+        """
+        lines = text.split('\n')
+        paragraphs = []
+        for line in lines:
+            stripped = line.strip()
+            if not stripped:
+                continue
+            if self._NO_INDENT_RE.match(stripped):
+                paragraphs.append((stripped, False))  # no indent
+            else:
+                paragraphs.append((stripped, True))   # with indent
 
-        return p
+        # Merge consecutive non-indented lines into a single paragraph
+        # (preserves list formatting as one block), and same for indented lines.
+        merged = []
+        for content, indent in paragraphs:
+            if merged and merged[-1][1] == indent:
+                merged[-1] = (merged[-1][0] + '\n' + content, indent)
+            else:
+                merged.append((content, indent))
+
+        last_p = None
+        for content, indent in merged:
+            p = self.doc.add_paragraph()
+            p.paragraph_format.first_line_indent = Pt(24) if indent else Pt(0)
+            p.paragraph_format.line_spacing = 1.5
+
+            run = p.add_run(content)
+            run.font.name = FONTS['simSun']
+            run.font.size = Pt(FONT_SIZES['xiaosi'])
+            last_p = p
+
+        return last_p
 
     def _add_references(self, references: List[str]):
         """Add references section."""
