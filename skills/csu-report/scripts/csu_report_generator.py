@@ -401,6 +401,9 @@ class CSUReportGenerator:
         are rendered as separate paragraphs without first-line indent.
         Normal paragraphs get a 2-character first-line indent.
         """
+        # Normalize literal escape sequences (e.g. from LLM output) into real newlines.
+        # Order matters: handle \r\n before standalone \r or \n to avoid double-conversion.
+        text = text.replace('\\r\\n', '\n').replace('\\n', '\n').replace('\\r', '\n')
         lines = text.split('\n')
         paragraphs = []
         for line in lines:
