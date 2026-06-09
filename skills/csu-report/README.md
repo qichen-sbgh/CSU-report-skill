@@ -169,7 +169,7 @@ Each report type has a specific structure:
 3. Copyright authorization
 4. Chinese abstract
 5. English abstract
-6. Table of contents
+6. Table of contents (占位，需在 Word 中插入)
 7. Main body chapters
 8. Conclusion
 9. References
@@ -222,8 +222,10 @@ csu-report/
 - Check header/footer settings for each section
 
 ### Table of Contents
-- Use Word's built-in TOC generation after document creation
-- Or manually create TOC with proper formatting
+- 标题已使用 Word 内置标题样式（Heading 1/2/3），打开文档后可直接使用 Word 自动生成目录
+- 在目录占位区域，点击"引用 → 目录 → 自动目录"即可生成带页码的目录
+- 生成后请删除红色占位提示文字
+- 如需更新目录页码，右键目录选择"更新域"
 
 ### Encoding Issues
 - Ensure all text files are saved with UTF-8 encoding

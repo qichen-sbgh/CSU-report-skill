@@ -130,10 +130,11 @@ The following sections should **NOT be automatically included**. Only generate t
 **Course Report (`course`):**
 1. Abstract (Chinese)
 2. Abstract (English)
-3. Main body (multiple chapters)
-4. Conclusion
-5. References（可选，用户提供内容时才添加）
-6. Acknowledgments（可选，用户主动要求时才添加）
+3. Table of Contents（占位，需在 Word 中插入）
+4. Main body (multiple chapters)
+5. Conclusion
+6. References（可选，用户提供内容时才添加）
+7. Acknowledgments（可选，用户主动要求时才添加）
 
 **Practice Report (`practice`):**
 1. Practice overview
@@ -147,11 +148,12 @@ The following sections should **NOT be automatically included**. Only generate t
 2. Copyright authorization ⚠️ 需从官方模板复制
 3. Abstract (Chinese)
 4. Abstract (English)
-5. Main body (multiple chapters)
-6. Conclusion
-7. References（可选，用户提供内容时才添加）
-8. Acknowledgments（可选，用户主动要求时才添加）
-9. Appendices (if any)
+5. Table of Contents（占位，需在 Word 中插入）
+6. Main body (multiple chapters)
+7. Conclusion
+8. References（可选，用户提供内容时才添加）
+9. Acknowledgments（可选，用户主动要求时才添加）
+10. Appendices (if any)
 
 **Course Design (`course-design`):**
 1. Design task description
@@ -295,8 +297,10 @@ Official template locations:
 - Check header/footer settings for each section
 
 **Issue: Table of Contents not generating**
-- Use Word's built-in TOC generation after document creation
-- Or manually create TOC with proper formatting
+- 标题已使用 Word 内置标题样式（Heading 1/2/3），打开文档后可直接使用 Word 自动生成目录
+- 在目录占位区域，点击"引用 → 目录 → 自动目录"即可生成带页码的目录
+- 生成后请删除红色占位提示文字
+- 如需更新目录页码，右键目录选择"更新域"
 
 ## References
 

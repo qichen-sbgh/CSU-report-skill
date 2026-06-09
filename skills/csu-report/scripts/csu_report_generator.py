@@ -296,32 +296,94 @@ class CSUReportGenerator:
         # Add page break
         self.doc.add_page_break()
 
-    def _add_heading(self, text: str, level: int = 1):
-        """Add a heading with proper formatting."""
-        p = self.doc.add_paragraph()
+    def _add_toc_placeholder(self):
+        """Add a table of contents placeholder with instructions for the user."""
+        # TOC title: 目  录 (same style as abstract titles)
+        p_title = self.doc.add_paragraph()
+        p_title.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p_title.paragraph_format.space_before = Pt(12)
+        p_title.paragraph_format.space_after = Pt(12)
+        run_title = p_title.add_run("目  录")
+        run_title.font.name = FONTS['simhei']
+        run_title.font.size = Pt(FONT_SIZES['sanhao'])
+        run_title.bold = True
 
+        # Instruction in red
+        p_inst = self.doc.add_paragraph()
+        p_inst.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p_inst.paragraph_format.space_before = Pt(24)
+        run_inst = p_inst.add_run("（请在 Word 中插入目录：引用 → 目录 → 自动目录）")
+        run_inst.font.name = FONTS['simSun']
+        run_inst.font.size = Pt(FONT_SIZES['xiaosi'])
+        run_inst.font.color.rgb = RGBColor(255, 0, 0)
+
+        # Additional note
+        p_note = self.doc.add_paragraph()
+        p_note.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p_note.paragraph_format.space_before = Pt(12)
+        run_note = p_note.add_run("插入后请删除本占位文字，然后更新域以显示页码")
+        run_note.font.name = FONTS['simSun']
+        run_note.font.size = Pt(FONT_SIZES['xiaosi'])
+        run_note.font.color.rgb = RGBColor(255, 0, 0)
+
+        # Add page break after TOC placeholder
+        self.doc.add_page_break()
+
+    def _add_heading(self, text: str, level: int = 1):
+        """Add a heading with Word heading style (for TOC compatibility) and CSU formatting."""
+        # Level 1 headings start on a new page (skip if previous paragraph already has a page break)
+        if level == 1 and len(self.doc.paragraphs) > 0:
+            prev = self.doc.paragraphs[-1]
+            has_page_break = False
+            for run in prev.runs:
+                for child in run._element:
+                    if child.tag.endswith('}br') and child.get(qn('w:type')) == 'page':
+                        has_page_break = True
+            if not has_page_break:
+                self.doc.add_page_break()
+
+        # Use Word's built-in heading style to carry outline level metadata
+        p = self.doc.add_heading(text, level=level)
+
+        # Override font formatting to match CSU standards
+        for run in p.runs:
+            if level == 1:
+                # Level 1: 三号黑体
+                run.font.name = FONTS['simhei']
+                run.font.size = Pt(FONT_SIZES['sanhao'])
+                run.bold = True
+            elif level == 2:
+                # Level 2: 小四号黑体
+                run.font.name = FONTS['simhei']
+                run.font.size = Pt(FONT_SIZES['xiaosi'])
+                run.bold = True
+            elif level == 3:
+                # Level 3: 小四号楷体
+                run.font.name = FONTS['kaiti']
+                run.font.size = Pt(FONT_SIZES['xiaosi'])
+            # Set font color to black (Word default heading style is blue)
+            run.font.color.rgb = RGBColor(0, 0, 0)
+            # Set East Asian font for proper Chinese rendering
+            rPr = run._element.get_or_add_rPr()
+            rFonts = rPr.find(qn('w:rFonts'))
+            if rFonts is None:
+                rFonts = parse_xml(f'<w:rFonts {nsdecls("w")}/>')
+                rPr.insert(0, rFonts)
+            if level == 1:
+                rFonts.set(qn('w:eastAsia'), FONTS['simhei'])
+            elif level == 2:
+                rFonts.set(qn('w:eastAsia'), FONTS['simhei'])
+            elif level == 3:
+                rFonts.set(qn('w:eastAsia'), FONTS['kaiti'])
+
+        # Override paragraph formatting
         if level == 1:
-            # Level 1: 三号黑体居中
             p.alignment = WD_ALIGN_PARAGRAPH.CENTER
             p.paragraph_format.space_before = Pt(12)
             p.paragraph_format.space_after = Pt(12)
-            run = p.add_run(text)
-            run.font.name = FONTS['simhei']
-            run.font.size = Pt(FONT_SIZES['sanhao'])
-            run.bold = True
-        elif level == 2:
-            # Level 2: 小四号黑体，缩进两个汉字
+            p.paragraph_format.first_line_indent = Pt(0)
+        elif level in (2, 3):
             p.paragraph_format.first_line_indent = Pt(24)
-            run = p.add_run(text)
-            run.font.name = FONTS['simhei']
-            run.font.size = Pt(FONT_SIZES['xiaosi'])
-            run.bold = True
-        elif level == 3:
-            # Level 3: 小四号楷体，缩进两个汉字
-            p.paragraph_format.first_line_indent = Pt(24)
-            run = p.add_run(text)
-            run.font.name = FONTS['kaiti']
-            run.font.size = Pt(FONT_SIZES['xiaosi'])
 
         return p
 
@@ -413,6 +475,9 @@ class CSUReportGenerator:
         if 'abstract_en' in content:
             self._add_abstract_en(content['abstract_en'], content.get('keywords_en', ''), title_en)
 
+        # Add table of contents placeholder
+        self._add_toc_placeholder()
+
         # Add chapters
         if 'chapters' in content:
             for chapter in content['chapters']:
@@ -482,6 +547,9 @@ class CSUReportGenerator:
         # Add English abstract
         if 'abstract_en' in content:
             self._add_abstract_en(content['abstract_en'], content.get('keywords_en', ''), title_en)
+
+        # Add table of contents placeholder
+        self._add_toc_placeholder()
 
         # Add chapters
         if 'chapters' in content:
@@ -556,6 +624,10 @@ class CSUReportGenerator:
         # Add English abstract if provided
         if 'abstract_en' in content:
             self._add_abstract_en(content['abstract_en'], content.get('keywords_en', ''), title_en)
+
+        # Add table of contents placeholder if there are sections
+        if 'sections' in content and content['sections']:
+            self._add_toc_placeholder()
 
         # Add sections based on content
         if 'sections' in content:
