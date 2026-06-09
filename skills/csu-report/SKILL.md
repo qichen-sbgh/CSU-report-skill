@@ -51,7 +51,8 @@ Collect the following information from the user:
 **Content information:**
 - Abstract (Chinese and English)
 - Main body content or outline
-- References (if applicable)
+- References（仅当用户主动提供时包含，不要自动生成占位内容）
+- Acknowledgments（仅当用户主动要求时包含）
 
 ### Step 3: Generate the Document
 
@@ -69,6 +70,29 @@ python scripts/generate_csu_report.py \
   --date "2026年6月" \
   --output "实验报告.docx"
 ```
+
+## Important: Manual Copy Required
+
+The following sections are **NOT auto-generated**. The script will create placeholder pages with red notes. The user must manually copy the real content from official CSU templates:
+
+1. **封面页（Cover Page）** — 使用 `resource/附件7：中南大学毕业论文（设计）材料册封面.docx`
+2. **原创性声明（Originality Declaration）** — 使用 `resource/附件6：中南大学毕业论文（设计）模版.doc`
+3. **使用授权书（Copyright Authorization）** — 使用 `resource/附件6：中南大学毕业论文（设计）模版.doc`
+
+When generating reports, inform the user that these pages are placeholders and they need to:
+1. Open the official template file
+2. Copy the corresponding page
+3. Fill in their information
+4. Replace the placeholder page in the generated document
+
+## Important: Optional Sections — Ask Before Including
+
+The following sections should **NOT be automatically included**. Only generate them when the user explicitly requests:
+
+- **参考文献（References）** — 实验报告、实践报告等通常不需要参考文献。毕业论文、课程报告等如用户未提供参考文献内容，也不应自动生成占位内容。
+- **致谢（Acknowledgments）** — 不是所有报告类型都需要致谢。仅在用户主动要求时生成。
+
+**When the user does not mention references or acknowledgments, do NOT ask about them and do NOT include empty placeholder sections.** Simply omit them from the generated document.
 
 ## Formatting Standards
 
@@ -101,57 +125,53 @@ python scripts/generate_csu_report.py \
 ### Section Structure by Report Type
 
 **Experiment Report (`experiment`):**
-1. Cover page
-2. Experiment title
-3. Experiment purpose
-4. Experiment principles
-5. Experiment equipment/materials
-6. Experiment procedure
-7. Experiment results
-8. Data analysis
-9. Conclusion
-10. References (if any)
+1. Cover page ⚠️ 需从官方模板复制
+2. Experiment purpose
+3. Experiment principles
+4. Experiment equipment/materials
+5. Experiment procedure
+6. Experiment results
+7. Data analysis
+8. Conclusion
+9. References（可选，用户主动要求时才添加）
 
 **Course Report (`course`):**
-1. Cover page
+1. Cover page ⚠️ 需从官方模板复制
 2. Abstract (Chinese)
 3. Abstract (English)
-4. Table of contents
-5. Introduction
-6. Main body (multiple chapters)
-7. Conclusion
-8. References
-9. Acknowledgments (optional)
+4. Main body (multiple chapters)
+5. Conclusion
+6. References（可选，用户提供内容时才添加）
+7. Acknowledgments（可选，用户主动要求时才添加）
 
 **Practice Report (`practice`):**
-1. Cover page
+1. Cover page ⚠️ 需从官方模板复制
 2. Practice overview
 3. Practice content
 4. Practice results
 5. Experience and reflections
-6. References (if any)
+6. References（可选，用户主动要求时才添加）
 
 **Graduation Thesis (`graduation`):**
-1. Cover page
-2. Originality declaration
-3. Copyright authorization
+1. Cover page ⚠️ 需从官方模板复制
+2. Originality declaration ⚠️ 需从官方模板复制
+3. Copyright authorization ⚠️ 需从官方模板复制
 4. Abstract (Chinese)
 5. Abstract (English)
-6. Table of contents
-7. Main body (multiple chapters)
-8. Conclusion
-9. References
-10. Acknowledgments
-11. Appendices (if any)
+6. Main body (multiple chapters)
+7. Conclusion
+8. References（可选，用户提供内容时才添加）
+9. Acknowledgments（可选，用户主动要求时才添加）
+10. Appendices (if any)
 
 **Course Design (`course-design`):**
-1. Cover page
+1. Cover page ⚠️ 需从官方模板复制
 2. Design task description
 3. Design analysis
 4. Design implementation
 5. Testing and results
 6. Conclusion
-7. References
+7. References（可选，用户主动要求时才添加）
 
 ## Using the Python Script
 
@@ -246,28 +266,19 @@ If the user has existing CSU templates (e.g., `附件6：中南大学毕业论�
    python scripts/office/pack.py unpacked/ output.docx --original template.docx
    ```
 
-## Cover Page Generation
+## Cover Page, Declaration & Authorization
 
-The cover page follows CSU's standard format:
+**These pages are NOT auto-generated.** The script creates placeholder pages with red notes indicating where to find the official templates and what information to fill in.
 
-```
-┌─────────────────────────────────────────┐
-│                                         │
-│      本科毕业论文（设计）材料册         │
-│   GRADUATION THESIS(DESIGN) MATERIAL    │
-│                                         │
-│      题    目：_________________         │
-│      学    生：_________________         │
-│      学    号：_________________         │
-│      专业班级：_________________         │
-│      指导教师：_________________         │
-│      学    院：_________________         │
-│                                         │
-│          本科生院制                      │
-│          20XX年X月                       │
-│                                         │
-└─────────────────────────────────────────┘
-```
+Users must manually:
+1. Open the official CSU template file
+2. Copy the corresponding page (cover / originality declaration / copyright authorization)
+3. Fill in their personal information
+4. Replace the placeholder page in the generated document
+
+Official template locations:
+- **封面页**: `resource/附件7：中南大学毕业论文（设计）材料册封面.docx`
+- **原创性声明 / 使用授权书**: `resource/附件6：中南大学毕业论文（设计）模版.doc`
 
 ## Header and Footer Rules
 
@@ -284,6 +295,8 @@ The cover page follows CSU's standard format:
 4. **Margins**: Follow the exact margin specifications
 5. **Page breaks**: Each chapter should start on a new page
 6. **References**: Use bracket notation [1], [2] with superscript
+7. **封面页/声明/授权书**: 不要尝试程序生成这些页面，它们需要从官方模板手动复制
+8. **参考文献/致谢**: 不要默认包含这些部分，除非用户明确要求
 
 ## Dependencies
 

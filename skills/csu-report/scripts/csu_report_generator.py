@@ -159,54 +159,26 @@ class CSUReportGenerator:
     def _add_cover_page(self, title: str, student_info: Dict[str, str],
                         date: str, title_en: Optional[str] = None,
                         subtitle: Optional[str] = None):
-        """Add a cover page to the document."""
-        # Add some spacing at the top
-        for _ in range(3):
-            self.doc.add_paragraph()
-
-        # Add subtitle (e.g., "本科毕业论文（设计）材料册")
-        if subtitle:
-            p = self.doc.add_paragraph()
-            p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            run = p.add_run(subtitle)
-            run.font.name = FONTS['simhei']
-            run.font.size = Pt(FONT_SIZES['xiaoer'])
-            run.bold = True
-
-            # Add English subtitle
-            p_en = self.doc.add_paragraph()
-            p_en.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            run_en = p_en.add_run("GRADUATION THESIS(DESIGN) MATERIAL")
-            run_en.font.name = FONTS['times']
-            run_en.font.size = Pt(FONT_SIZES['xiaoer'])
-            run_en.bold = True
-
-            # Add spacing
-            self.doc.add_paragraph()
-
-        # Add main title
+        """Add a placeholder note for the cover page, prompting user to copy from official template."""
+        # Title
         p_title = self.doc.add_paragraph()
         p_title.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        run_title = p_title.add_run(title)
+        p_title.paragraph_format.space_before = Pt(24)
+        p_title.paragraph_format.space_after = Pt(12)
+        run_title = p_title.add_run("【请从官方模板复制封面页】")
         run_title.font.name = FONTS['simhei']
-        run_title.font.size = Pt(45)  # 45磅黑体字
+        run_title.font.size = Pt(FONT_SIZES['sanhao'])
         run_title.bold = True
 
-        # Add English title if provided
-        if title_en:
-            self.doc.add_paragraph()
-            p_title_en = self.doc.add_paragraph()
-            p_title_en.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            run_title_en = p_title_en.add_run(title_en)
-            run_title_en.font.name = FONTS['times']
-            run_title_en.font.size = Pt(FONT_SIZES['yihao'])
-            run_title_en.bold = True
+        # Instructions
+        p_inst = self.doc.add_paragraph()
+        p_inst.paragraph_format.line_spacing = 1.5
+        run_inst = p_inst.add_run("请使用中南大学官方模板中的封面页，将以下信息填入：")
+        run_inst.font.name = FONTS['simSun']
+        run_inst.font.size = Pt(FONT_SIZES['xiaosi'])
 
-        # Add spacing
-        for _ in range(2):
-            self.doc.add_paragraph()
-
-        # Add student information fields
+        # Student information fields
+        self.doc.add_paragraph()
         fields = [
             ("题    目", title),
             ("学    生", student_info.get('name', '')),
@@ -218,34 +190,27 @@ class CSUReportGenerator:
 
         for label, value in fields:
             p = self.doc.add_paragraph()
-            p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            p.paragraph_format.line_spacing = 1.5
+            run = p.add_run(f"{label}：{value}")
+            run.font.name = FONTS['simSun']
+            run.font.size = Pt(FONT_SIZES['xiaosi'])
 
-            # Add label
-            run_label = p.add_run(f"{label}：")
-            run_label.font.name = FONTS['simhei']
-            run_label.font.size = Pt(FONT_SIZES['xiaoer'])
+        # Template location
+        self.doc.add_paragraph()
+        p_template = self.doc.add_paragraph()
+        p_template.paragraph_format.line_spacing = 1.5
+        run_template = p_template.add_run("官方模板位置：resource/附件7：中南大学毕业论文（设计）材料册封面.docx")
+        run_template.font.name = FONTS['simSun']
+        run_template.font.size = Pt(FONT_SIZES['xiaosi'])
+        run_template.bold = True
 
-            # Add value
-            run_value = p.add_run(value)
-            run_value.font.name = FONTS['kaiti']
-            run_value.font.size = Pt(FONT_SIZES['xiaoer'])
-
-        # Add spacing
-        for _ in range(3):
-            self.doc.add_paragraph()
-
-        # Add department and date
-        p_dept = self.doc.add_paragraph()
-        p_dept.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        run_dept = p_dept.add_run("本科生院制")
-        run_dept.font.name = FONTS['simhei']
-        run_dept.font.size = Pt(FONT_SIZES['erhao'])
-
-        p_date = self.doc.add_paragraph()
-        p_date.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        run_date = p_date.add_run(date)
-        run_date.font.name = FONTS['simhei']
-        run_date.font.size = Pt(FONT_SIZES['xiaoer'])
+        # Note in red
+        p_note = self.doc.add_paragraph()
+        p_note.paragraph_format.line_spacing = 1.5
+        run_note = p_note.add_run("（请删除本页内容，替换为官方模板封面页）")
+        run_note.font.name = FONTS['simSun']
+        run_note.font.size = Pt(FONT_SIZES['xiaosi'])
+        run_note.font.color.rgb = RGBColor(255, 0, 0)
 
         # Add page break after cover
         self.doc.add_page_break()
@@ -633,100 +598,120 @@ class CSUReportGenerator:
             self._add_acknowledgments(content['acknowledgments'])
 
     def _add_originality_declaration(self, student_info: Dict[str, str]):
-        """Add originality declaration page."""
+        """Add a placeholder note for the originality declaration."""
         # Title
         p_title = self.doc.add_paragraph()
         p_title.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        p_title.paragraph_format.space_before = Pt(12)
+        p_title.paragraph_format.space_before = Pt(24)
         p_title.paragraph_format.space_after = Pt(12)
-        run_title = p_title.add_run("学位论文原创性声明")
+        run_title = p_title.add_run("【请从官方模板复制原创性声明】")
         run_title.font.name = FONTS['simhei']
         run_title.font.size = Pt(FONT_SIZES['sanhao'])
         run_title.bold = True
 
-        # Declaration content
-        declaration = """本人郑重声明，所呈交的学位论文是本人在导师指导下进行的研究工作及取得的研究成果。尽我所知，除了论文中特别加以标注和致谢的地方外，论文中不包含其他人已经发表或撰写过的研究成果，也不包含为获得中南大学或其他教育机构的学位或证书而使用过的材料。与我共同工作的同志对本研究所作的贡献均已在论文中作了明确的说明。"""
+        # Instructions
+        p_inst = self.doc.add_paragraph()
+        p_inst.paragraph_format.line_spacing = 1.5
+        run_inst = p_inst.add_run("请使用中南大学官方模板中的原创性声明页，填入以下信息后签名：")
+        run_inst.font.name = FONTS['simSun']
+        run_inst.font.size = Pt(FONT_SIZES['xiaosi'])
 
-        p_content = self.doc.add_paragraph()
-        p_content.paragraph_format.first_line_indent = Pt(24)
-        p_content.paragraph_format.line_spacing = 1.5
-        run_content = p_content.add_run(declaration)
-        run_content.font.name = FONTS['simSun']
-        run_content.font.size = Pt(FONT_SIZES['xiaosi'])
-
-        # Additional statement
-        p_additional = self.doc.add_paragraph()
-        p_additional.paragraph_format.first_line_indent = Pt(24)
-        p_additional.paragraph_format.line_spacing = 1.5
-        run_additional = p_additional.add_run("申请学位论文与资料若有不实之处，本人承担一切相关责任。")
-        run_additional.font.name = FONTS['simSun']
-        run_additional.font.size = Pt(FONT_SIZES['xiaosi'])
-
-        # Signature line
+        # Signature info
         self.doc.add_paragraph()
-        p_signature = self.doc.add_paragraph()
-        p_signature.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-        run_signature = p_signature.add_run("学位论文作者签名：              日期：      年   月   日")
-        run_signature.font.name = FONTS['simSun']
-        run_signature.font.size = Pt(FONT_SIZES['xiaosi'])
+        p_sig1 = self.doc.add_paragraph()
+        p_sig1.paragraph_format.line_spacing = 1.5
+        run_sig1 = p_sig1.add_run("学位论文作者签名：____________")
+        run_sig1.font.name = FONTS['simSun']
+        run_sig1.font.size = Pt(FONT_SIZES['xiaosi'])
+
+        p_sig2 = self.doc.add_paragraph()
+        p_sig2.paragraph_format.line_spacing = 1.5
+        run_sig2 = p_sig2.add_run("日期：____年____月____日")
+        run_sig2.font.name = FONTS['simSun']
+        run_sig2.font.size = Pt(FONT_SIZES['xiaosi'])
+
+        # Template location
+        self.doc.add_paragraph()
+        p_template = self.doc.add_paragraph()
+        p_template.paragraph_format.line_spacing = 1.5
+        run_template = p_template.add_run("官方模板位置：resource/附件6：中南大学毕业论文（设计）模版.doc")
+        run_template.font.name = FONTS['simSun']
+        run_template.font.size = Pt(FONT_SIZES['xiaosi'])
+        run_template.bold = True
+
+        # Note in red
+        p_note = self.doc.add_paragraph()
+        p_note.paragraph_format.line_spacing = 1.5
+        run_note = p_note.add_run("（请删除本页内容，替换为官方模板中的原创性声明页）")
+        run_note.font.name = FONTS['simSun']
+        run_note.font.size = Pt(FONT_SIZES['xiaosi'])
+        run_note.font.color.rgb = RGBColor(255, 0, 0)
 
         # Add page break
         self.doc.add_page_break()
 
     def _add_copyright_authorization(self, student_info: Dict[str, str]):
-        """Add copyright authorization page."""
+        """Add a placeholder note for the copyright authorization."""
         # Title
         p_title = self.doc.add_paragraph()
         p_title.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        p_title.paragraph_format.space_before = Pt(12)
+        p_title.paragraph_format.space_before = Pt(24)
         p_title.paragraph_format.space_after = Pt(12)
-        run_title = p_title.add_run("学位论文版权使用授权书")
+        run_title = p_title.add_run("【请从官方模板复制使用授权书】")
         run_title.font.name = FONTS['simhei']
         run_title.font.size = Pt(FONT_SIZES['sanhao'])
         run_title.bold = True
 
-        # Authorization content
-        authorization = """本学位论文作者和指导教师完全了解中南大学有关保留、使用学位论文的规定：即学校有权保留并向国家有关部门或机构送交学位论文的复印件和电子版，允许本学位论文被查阅和借阅。本人授权中南大学可以将本学位论文的全部或部分内容编入有关数据库进行检索和公开传播，可以采用复印、缩印或其它手段保存和汇编学位论文。"""
+        # Instructions
+        p_inst = self.doc.add_paragraph()
+        p_inst.paragraph_format.line_spacing = 1.5
+        run_inst = p_inst.add_run("请使用中南大学官方模板中的版权使用授权书页，填入以下信息后签名：")
+        run_inst.font.name = FONTS['simSun']
+        run_inst.font.size = Pt(FONT_SIZES['xiaosi'])
 
-        p_content = self.doc.add_paragraph()
-        p_content.paragraph_format.first_line_indent = Pt(24)
-        p_content.paragraph_format.line_spacing = 1.5
-        run_content = p_content.add_run(authorization)
-        run_content.font.name = FONTS['simSun']
-        run_content.font.size = Pt(FONT_SIZES['xiaosi'])
+        # Signature info
+        self.doc.add_paragraph()
+        p_sig1 = self.doc.add_paragraph()
+        p_sig1.paragraph_format.line_spacing = 1.5
+        run_sig1 = p_sig1.add_run("学位论文作者签名：____________")
+        run_sig1.font.name = FONTS['simSun']
+        run_sig1.font.size = Pt(FONT_SIZES['xiaosi'])
 
-        # Additional statement
-        p_additional = self.doc.add_paragraph()
-        p_additional.paragraph_format.first_line_indent = Pt(24)
-        p_additional.paragraph_format.line_spacing = 1.5
-        run_additional = p_additional.add_run("""本人保证：毕业后以学位论文内容发表的论文作者单位注明中南大学；学位论文电子文档的内容和纸质学位论文的内容相一致。""")
-        run_additional.font.name = FONTS['simSun']
-        run_additional.font.size = Pt(FONT_SIZES['xiaosi'])
+        p_sig2 = self.doc.add_paragraph()
+        p_sig2.paragraph_format.line_spacing = 1.5
+        run_sig2 = p_sig2.add_run("指导教师签名：____________")
+        run_sig2.font.name = FONTS['simSun']
+        run_sig2.font.size = Pt(FONT_SIZES['xiaosi'])
+
+        p_sig3 = self.doc.add_paragraph()
+        p_sig3.paragraph_format.line_spacing = 1.5
+        run_sig3 = p_sig3.add_run("日期：____年____月____日")
+        run_sig3.font.name = FONTS['simSun']
+        run_sig3.font.size = Pt(FONT_SIZES['xiaosi'])
 
         # Authorization type
         p_type = self.doc.add_paragraph()
-        p_type.paragraph_format.first_line_indent = Pt(24)
         p_type.paragraph_format.line_spacing = 1.5
-        run_type = p_type.add_run("""本学位论文属于：
-(请在以下相应方框内打√)
-□ 公开
-□ 延缓公开，延缓期限（___年__月__日至___年__月__日）""")
+        run_type = p_type.add_run("公开/延缓公开：（请在相应选项打√）")
         run_type.font.name = FONTS['simSun']
         run_type.font.size = Pt(FONT_SIZES['xiaosi'])
 
-        # Signature lines
+        # Template location
         self.doc.add_paragraph()
-        p_signature1 = self.doc.add_paragraph()
-        p_signature1.alignment = WD_ALIGN_PARAGRAPH.LEFT
-        run_signature1 = p_signature1.add_run("学位论文作者签名：                   指导教师签名")
-        run_signature1.font.name = FONTS['simSun']
-        run_signature1.font.size = Pt(FONT_SIZES['xiaosi'])
+        p_template = self.doc.add_paragraph()
+        p_template.paragraph_format.line_spacing = 1.5
+        run_template = p_template.add_run("官方模板位置：resource/附件6：中南大学毕业论文（设计）模版.doc")
+        run_template.font.name = FONTS['simSun']
+        run_template.font.size = Pt(FONT_SIZES['xiaosi'])
+        run_template.bold = True
 
-        p_signature2 = self.doc.add_paragraph()
-        p_signature2.alignment = WD_ALIGN_PARAGRAPH.LEFT
-        run_signature2 = p_signature2.add_run("日期：      年   月   日             日期：      年   月   日")
-        run_signature2.font.name = FONTS['simSun']
-        run_signature2.font.size = Pt(FONT_SIZES['xiaosi'])
+        # Note in red
+        p_note = self.doc.add_paragraph()
+        p_note.paragraph_format.line_spacing = 1.5
+        run_note = p_note.add_run("（请删除本页内容，替换为官方模板中的版权使用授权书页）")
+        run_note.font.name = FONTS['simSun']
+        run_note.font.size = Pt(FONT_SIZES['xiaosi'])
+        run_note.font.color.rgb = RGBColor(255, 0, 0)
 
         # Add page break
         self.doc.add_page_break()

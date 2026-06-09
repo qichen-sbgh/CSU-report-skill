@@ -38,6 +38,7 @@ def create_experiment_report():
         "results": "成功创建Student类并实现相关方法",
         "analysis": "程序运行正常，输出结果正确",
         "conclusion": "掌握了Python面向对象编程的基本方法"
+        # 实验报告通常不需要参考文献和致谢，如需要请自行添加
     }
 
     # Generate report
@@ -130,10 +131,8 @@ def create_practice_report():
         "overview": "本次实践在XX科技有限公司进行，为期两个月。",
         "content_detail": "参与了公司内部管理系统的开发工作。",
         "results": "独立完成了用户管理模块的开发。",
-        "reflections": "理论与实践相结合非常重要。",
-        "references": [
-            "[1] 张三. 软件工程实践[M]. 北京: 清华大学出版社, 2024."
-        ]
+        "reflections": "理论与实践相结合非常重要。"
+        # 实践报告通常不需要参考文献，如需要请自行添加
     }
 
     # Generate report
