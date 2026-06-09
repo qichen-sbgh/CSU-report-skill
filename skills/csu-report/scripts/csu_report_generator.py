@@ -78,8 +78,8 @@ class CSUReportGenerator:
         self.student_info = {}
         self.content = {}
 
-    def generate(self, report_type: str, title: str, student_info: Dict[str, str],
-                 content: Dict[str, Any], output_file: str,
+    def generate(self, report_type: str, title: str, content: Dict[str, Any],
+                 output_file: str, student_info: Optional[Dict[str, str]] = None,
                  title_en: Optional[str] = None, date: Optional[str] = None) -> str:
         """
         Generate a CSU-compliant report.
@@ -87,9 +87,9 @@ class CSUReportGenerator:
         Args:
             report_type: Type of report (experiment/course/practice/graduation/course-design/custom)
             title: Report title in Chinese
-            student_info: Dictionary containing student information
             content: Dictionary containing report content
             output_file: Output file path
+            student_info: Dictionary containing student information (optional, only needed for graduation thesis declaration/authorization pages)
             title_en: Report title in English (optional)
             date: Submission date (optional, defaults to current date)
 
@@ -97,7 +97,7 @@ class CSUReportGenerator:
             Path to the generated file
         """
         self.report_type = report_type
-        self.student_info = student_info
+        self.student_info = student_info or {}
         self.content = content
 
         # Create new document
@@ -362,9 +362,6 @@ class CSUReportGenerator:
     def _generate_experiment_report(self, title: str, student_info: Dict[str, str],
                                     content: Dict[str, Any], date: str):
         """Generate an experiment report."""
-        # Add cover page
-        self._add_cover_page(title, student_info, date, subtitle="实验报告")
-
         # Add experiment purpose
         if 'purpose' in content:
             self._add_heading("一、实验目的", level=1)
@@ -408,9 +405,6 @@ class CSUReportGenerator:
                                 student_info: Dict[str, str], content: Dict[str, Any],
                                 date: str):
         """Generate a course report."""
-        # Add cover page
-        self._add_cover_page(title, student_info, date, title_en=title_en)
-
         # Add Chinese abstract
         if 'abstract_cn' in content:
             self._add_abstract_cn(content['abstract_cn'], content.get('keywords_cn', ''))
@@ -447,9 +441,6 @@ class CSUReportGenerator:
     def _generate_practice_report(self, title: str, student_info: Dict[str, str],
                                   content: Dict[str, Any], date: str):
         """Generate a practice report."""
-        # Add cover page
-        self._add_cover_page(title, student_info, date, subtitle="实践报告")
-
         # Add practice overview
         if 'overview' in content:
             self._add_heading("一、实践概况", level=1)
@@ -478,10 +469,6 @@ class CSUReportGenerator:
                                     student_info: Dict[str, str], content: Dict[str, Any],
                                     date: str):
         """Generate a graduation thesis."""
-        # Add cover page
-        self._add_cover_page(title, student_info, date, title_en=title_en,
-                            subtitle="本科毕业论文（设计）材料册")
-
         # Add originality declaration
         self._add_originality_declaration(student_info)
 
@@ -529,9 +516,6 @@ class CSUReportGenerator:
     def _generate_course_design(self, title: str, student_info: Dict[str, str],
                                 content: Dict[str, Any], date: str):
         """Generate a course design report."""
-        # Add cover page
-        self._add_cover_page(title, student_info, date, subtitle="课程设计")
-
         # Add design task
         if 'task' in content:
             self._add_heading("一、设计任务", level=1)
@@ -565,9 +549,6 @@ class CSUReportGenerator:
                                 student_info: Dict[str, str], content: Dict[str, Any],
                                 date: str):
         """Generate a custom report with user-specified sections."""
-        # Add cover page
-        self._add_cover_page(title, student_info, date, title_en=title_en)
-
         # Add Chinese abstract if provided
         if 'abstract_cn' in content:
             self._add_abstract_cn(content['abstract_cn'], content.get('keywords_cn', ''))
@@ -727,24 +708,28 @@ def main():
                         help='Type of report')
     parser.add_argument('--title', required=True, help='Report title in Chinese')
     parser.add_argument('--title-en', help='Report title in English')
-    parser.add_argument('--student', required=True, help='Student name')
-    parser.add_argument('--student-id', required=True, help='Student ID')
-    parser.add_argument('--major', required=True, help='Major and class')
-    parser.add_argument('--instructor', required=True, help='Instructor name')
-    parser.add_argument('--school', required=True, help='School/College name')
+    parser.add_argument('--student', help='Student name (optional, only for graduation thesis declaration pages)')
+    parser.add_argument('--student-id', help='Student ID (optional)')
+    parser.add_argument('--major', help='Major and class (optional)')
+    parser.add_argument('--instructor', help='Instructor name (optional)')
+    parser.add_argument('--school', help='School/College name (optional)')
     parser.add_argument('--date', help='Submission date (default: current date)')
     parser.add_argument('--output', required=True, help='Output file path')
 
     args = parser.parse_args()
 
-    # Prepare student info
-    student_info = {
-        'name': args.student,
-        'student_id': args.student_id,
-        'major': args.major,
-        'instructor': args.instructor,
-        'school': args.school
-    }
+    # Prepare student info (optional, only needed for graduation thesis declaration pages)
+    student_info = {}
+    if args.student:
+        student_info['name'] = args.student
+    if args.student_id:
+        student_info['student_id'] = args.student_id
+    if args.major:
+        student_info['major'] = args.major
+    if args.instructor:
+        student_info['instructor'] = args.instructor
+    if args.school:
+        student_info['school'] = args.school
 
     # For demonstration, use sample content
     # In practice, this would be provided by the user or read from a file
@@ -773,9 +758,9 @@ def main():
     output_path = generator.generate(
         report_type=args.type,
         title=args.title,
-        student_info=student_info,
         content=content,
         output_file=args.output,
+        student_info=student_info if student_info else None,
         title_en=args.title_en,
         date=args.date
     )

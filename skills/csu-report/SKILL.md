@@ -41,11 +41,6 @@ Collect the following information from the user:
 **Required for all reports:**
 - Report type (experiment/course/practice/graduation/course-design/custom)
 - Title (Chinese and/or English)
-- Student name
-- Student ID
-- Major and class
-- Instructor name
-- School/College name
 - Submission date
 
 **Content information:**
@@ -54,32 +49,30 @@ Collect the following information from the user:
 - References（仅当用户主动提供时包含，不要自动生成占位内容）
 - Acknowledgments（仅当用户主动要求时包含）
 
+**注意：** 不需要收集学生个人信息（姓名、学号、专业班级、指导教师、学院），因为封面页不再自动生成，用户会自行从官方模板复制封面页并填写信息。
+
 ### Step 3: Generate the Document
 
 Use the Python script to generate the document:
 
 ```bash
-python scripts/generate_csu_report.py \
+python scripts/csu_report_generator.py \
   --type "experiment" \
   --title "实验报告标题" \
-  --student "张三" \
-  --student-id "8208220101" \
-  --major "计算机科学与技术2201班" \
-  --instructor "李教授" \
-  --school "计算机学院" \
   --date "2026年6月" \
   --output "实验报告.docx"
 ```
 
-## Important: Manual Copy Required
+## Important: Manual Copy Required (Graduation Thesis Only)
 
-The following sections are **NOT auto-generated**. The script will create placeholder pages with red notes. The user must manually copy the real content from official CSU templates:
+The following sections are **NOT auto-generated** for graduation theses. The script will create placeholder pages with red notes. The user must manually copy the real content from official CSU templates:
 
-1. **封面页（Cover Page）** — 使用 `resource/附件7：中南大学毕业论文（设计）材料册封面.docx`
-2. **原创性声明（Originality Declaration）** — 使用 `resource/附件6：中南大学毕业论文（设计）模版.doc`
-3. **使用授权书（Copyright Authorization）** — 使用 `resource/附件6：中南大学毕业论文（设计）模版.doc`
+1. **原创性声明（Originality Declaration）** — 使用 `resource/附件6：中南大学毕业论文（设计）模版.doc`
+2. **使用授权书（Copyright Authorization）** — 使用 `resource/附件6：中南大学毕业论文（设计）模版.doc`
 
-When generating reports, inform the user that these pages are placeholders and they need to:
+**封面页（Cover Page）** 不再自动生成，用户需自行从官方模板复制并填写个人信息。
+
+When generating graduation thesis, inform the user that the declaration/authorization pages are placeholders and they need to:
 1. Open the official template file
 2. Copy the corresponding page
 3. Fill in their information
@@ -125,53 +118,48 @@ The following sections should **NOT be automatically included**. Only generate t
 ### Section Structure by Report Type
 
 **Experiment Report (`experiment`):**
-1. Cover page ⚠️ 需从官方模板复制
-2. Experiment purpose
-3. Experiment principles
-4. Experiment equipment/materials
-5. Experiment procedure
-6. Experiment results
-7. Data analysis
-8. Conclusion
-9. References（可选，用户主动要求时才添加）
+1. Experiment purpose
+2. Experiment principles
+3. Experiment equipment/materials
+4. Experiment procedure
+5. Experiment results
+6. Data analysis
+7. Conclusion
+8. References（可选，用户主动要求时才添加）
 
 **Course Report (`course`):**
-1. Cover page ⚠️ 需从官方模板复制
-2. Abstract (Chinese)
-3. Abstract (English)
-4. Main body (multiple chapters)
-5. Conclusion
-6. References（可选，用户提供内容时才添加）
-7. Acknowledgments（可选，用户主动要求时才添加）
+1. Abstract (Chinese)
+2. Abstract (English)
+3. Main body (multiple chapters)
+4. Conclusion
+5. References（可选，用户提供内容时才添加）
+6. Acknowledgments（可选，用户主动要求时才添加）
 
 **Practice Report (`practice`):**
-1. Cover page ⚠️ 需从官方模板复制
-2. Practice overview
-3. Practice content
-4. Practice results
-5. Experience and reflections
-6. References（可选，用户主动要求时才添加）
+1. Practice overview
+2. Practice content
+3. Practice results
+4. Experience and reflections
+5. References（可选，用户主动要求时才添加）
 
 **Graduation Thesis (`graduation`):**
-1. Cover page ⚠️ 需从官方模板复制
-2. Originality declaration ⚠️ 需从官方模板复制
-3. Copyright authorization ⚠️ 需从官方模板复制
-4. Abstract (Chinese)
-5. Abstract (English)
-6. Main body (multiple chapters)
-7. Conclusion
-8. References（可选，用户提供内容时才添加）
-9. Acknowledgments（可选，用户主动要求时才添加）
-10. Appendices (if any)
+1. Originality declaration ⚠️ 需从官方模板复制
+2. Copyright authorization ⚠️ 需从官方模板复制
+3. Abstract (Chinese)
+4. Abstract (English)
+5. Main body (multiple chapters)
+6. Conclusion
+7. References（可选，用户提供内容时才添加）
+8. Acknowledgments（可选，用户主动要求时才添加）
+9. Appendices (if any)
 
 **Course Design (`course-design`):**
-1. Cover page ⚠️ 需从官方模板复制
-2. Design task description
-3. Design analysis
-4. Design implementation
-5. Testing and results
-6. Conclusion
-7. References（可选，用户主动要求时才添加）
+1. Design task description
+2. Design analysis
+3. Design implementation
+4. Testing and results
+5. Conclusion
+6. References（可选，用户主动要求时才添加）
 
 ## Using the Python Script
 
@@ -187,13 +175,6 @@ generator = CSUReportGenerator()
 generator.generate(
     report_type="experiment",
     title="Python程序设计实验",
-    student_info={
-        "name": "张三",
-        "student_id": "8208220101",
-        "major": "计算机科学与技术2201班",
-        "instructor": "李教授",
-        "school": "计算机学院"
-    },
     content={
         "purpose": "掌握Python基本语法",
         "principles": "面向对象编程原理",
@@ -214,7 +195,6 @@ generator.generate(
     report_type="graduation",
     title="基于深度学习的图像识别系统设计与实现",
     title_en="Design and Implementation of Image Recognition System Based on Deep Learning",
-    student_info={...},
     content={
         "abstract_cn": "本文设计了一个基于深度学习的图像识别系统...",
         "abstract_en": "This paper designs an image recognition system based on deep learning...",
@@ -266,18 +246,18 @@ If the user has existing CSU templates (e.g., `附件6：中南大学毕业论�
    python scripts/office/pack.py unpacked/ output.docx --original template.docx
    ```
 
-## Cover Page, Declaration & Authorization
+## Declaration & Authorization (Graduation Thesis Only)
 
 **These pages are NOT auto-generated.** The script creates placeholder pages with red notes indicating where to find the official templates and what information to fill in.
 
 Users must manually:
 1. Open the official CSU template file
-2. Copy the corresponding page (cover / originality declaration / copyright authorization)
+2. Copy the corresponding page (originality declaration / copyright authorization)
 3. Fill in their personal information
 4. Replace the placeholder page in the generated document
 
 Official template locations:
-- **封面页**: `resource/附件7：中南大学毕业论文（设计）材料册封面.docx`
+- **封面页**: `resource/附件7：中南大学毕业论文（设计）材料册封面.docx`（用户自行复制填写，不再自动生成）
 - **原创性声明 / 使用授权书**: `resource/附件6：中南大学毕业论文（设计）模版.doc`
 
 ## Header and Footer Rules
@@ -295,7 +275,7 @@ Official template locations:
 4. **Margins**: Follow the exact margin specifications
 5. **Page breaks**: Each chapter should start on a new page
 6. **References**: Use bracket notation [1], [2] with superscript
-7. **封面页/声明/授权书**: 不要尝试程序生成这些页面，它们需要从官方模板手动复制
+7. **声明/授权书**: 毕业论文的原创性声明和版权授权书不要尝试程序生成，它们需要从官方模板手动复制
 8. **参考文献/致谢**: 不要默认包含这些部分，除非用户明确要求
 
 ## Dependencies
