@@ -7,9 +7,9 @@ CSU 报告脚本模板
 生成脚本时，复制本模板，然后只修改 main() 函数中的内容。
 
 使用方式：
-1. cp templates/script_template.py /tmp/csu_report_xxx.py
+1. 复制本模板到你的工作目录
 2. 只修改 main() 函数（取消注释、填充内容）
-3. python /tmp/csu_report_xxx.py
+3. python csu_report_xxx.py
 
 重要：不要修改或重写辅助函数，它们已严格遵循 CSU 格式规范。
 """

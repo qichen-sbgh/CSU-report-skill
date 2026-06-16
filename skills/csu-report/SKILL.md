@@ -52,8 +52,12 @@ Collect the following from the user:
 **必须以模板为起点，不要从零编写脚本。**
 
 ```bash
-cp templates/script_template.py /tmp/csu_report_<timestamp>.py
+cp <skill_dir>/templates/script_template.py ./csu_report_<timestamp>.py
 ```
+
+**脚本必须保存在用户的当前工作目录下，不要存到临时目录。** 生成的脚本是项目的一部分，方便后续迭代修改。
+
+> `<skill_dir>` 指本 skill 的安装目录（即 `templates/` 所在的父目录）。
 
 模板已包含：
 - 所有必要的 import 语句
@@ -110,14 +114,14 @@ doc.save(output_path)
 ### Step 4: Save and Execute Script
 
 ```bash
-python scripts/run_report.py /tmp/csu_report_<timestamp>.py
+python <skill_dir>/scripts/run_report.py ./csu_report_<timestamp>.py
 ```
 
 ### Step 5: Deliver Result
 
 1. 确认 .docx 文件已生成
 2. 告知用户文件位置
-3. 清理临时脚本
+3. **不要删除生成的脚本**，它保留在用户工作目录下供后续修改
 4. 提醒用户：
    - 封面页需从 `resource/附件7` 复制填写
    - 毕业论文的原创性声明/授权书需从 `resource/附件6` 复制
