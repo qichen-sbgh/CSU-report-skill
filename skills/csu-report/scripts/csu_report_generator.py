@@ -155,7 +155,12 @@ class CSUReportGenerator:
         style.paragraph_format.line_spacing = 1.5
 
         # Set East Asian font
-        style.element.rPr.rFonts.set(qn('w:eastAsia'), FONTS['simSun'])
+        rPr = style.element.get_or_add_rPr()
+        rFonts = rPr.find(qn('w:rFonts'))
+        if rFonts is None:
+            rFonts = parse_xml(f'<w:rFonts {nsdecls("w")}/>')
+            rPr.insert(0, rFonts)
+        rFonts.set(qn('w:eastAsia'), FONTS['simSun'])
 
     def _add_cover_page(self, title: str, student_info: Dict[str, str],
                         date: str, title_en: Optional[str] = None,
@@ -391,7 +396,7 @@ class CSUReportGenerator:
     # Pattern for lines that should NOT have first-line indent:
     # numbered lists (1. 2. 3.), test cases (测试1 -), bullet points (- / *)
     _NO_INDENT_RE = re.compile(
-        r'^\s*(\d+[\.\、]|[•\-\*]|测试\s*\d)'
+        r'^\s*(\d+[\.\、]\s|[•\-\*]\s|测试\s*\d)'
     )
 
     def _add_body_text(self, text: str):
@@ -401,6 +406,9 @@ class CSUReportGenerator:
         are rendered as separate paragraphs without first-line indent.
         Normal paragraphs get a 2-character first-line indent.
         """
+        if not text:
+            return None
+
         # Normalize literal escape sequences (e.g. from LLM output) into real newlines.
         # Order matters: handle \r\n before standalone \r or \n to avoid double-conversion.
         text = text.replace('\\r\\n', '\n').replace('\\n', '\n').replace('\\r', '\n')
@@ -534,7 +542,7 @@ class CSUReportGenerator:
                                     self._add_body_text(subsection['content'])
 
         # Add references
-        if 'references' in content:
+        if 'references' in content and content['references']:
             self._add_references(content['references'])
 
         # Add acknowledgments
@@ -612,7 +620,7 @@ class CSUReportGenerator:
             self._add_body_text(content['conclusion'])
 
         # Add references
-        if 'references' in content:
+        if 'references' in content and content['references']:
             self._add_references(content['references'])
 
         # Add acknowledgments
@@ -825,6 +833,7 @@ def main():
     parser.add_argument('--school', help='School/College name (optional)')
     parser.add_argument('--date', help='Submission date (default: current date)')
     parser.add_argument('--output', required=True, help='Output file path')
+    parser.add_argument('--content', help='Path to JSON file containing report content')
 
     args = parser.parse_args()
 
@@ -841,27 +850,32 @@ def main():
     if args.school:
         student_info['school'] = args.school
 
-    # For demonstration, use sample content
-    # In practice, this would be provided by the user or read from a file
-    content = {
-        'abstract_cn': '这是一份示例报告的摘要内容。',
-        'abstract_en': 'This is a sample abstract for the report.',
-        'keywords_cn': '示例；报告；中南大学',
-        'keywords_en': 'Sample; Report; CSU',
-        'chapters': [
-            {
-                'title': '第一章 绪论',
-                'sections': [
-                    {'title': '1.1 研究背景', 'content': '研究背景内容...'},
-                    {'title': '1.2 研究意义', 'content': '研究意义内容...'}
-                ]
-            }
-        ],
-        'references': [
-            '[1] 张三. 示例论文[J]. 示例期刊, 2024(1):1-10.',
-            '[2] Li W. Sample Paper[J]. Sample Journal, 2024(1):1-10.'
-        ]
-    }
+    # Load content from JSON file or use sample data
+    if args.content:
+        import json
+        with open(args.content, 'r', encoding='utf-8') as f:
+            content = json.load(f)
+    else:
+        # For demonstration, use sample content
+        content = {
+            'abstract_cn': '这是一份示例报告的摘要内容。',
+            'abstract_en': 'This is a sample abstract for the report.',
+            'keywords_cn': '示例；报告；中南大学',
+            'keywords_en': 'Sample; Report; CSU',
+            'chapters': [
+                {
+                    'title': '第一章 绪论',
+                    'sections': [
+                        {'title': '1.1 研究背景', 'content': '研究背景内容...'},
+                        {'title': '1.2 研究意义', 'content': '研究意义内容...'}
+                    ]
+                }
+            ],
+            'references': [
+                '[1] 张三. 示例论文[J]. 示例期刊, 2024(1):1-10.',
+                '[2] Li W. Sample Paper[J]. Sample Journal, 2024(1):1-10.'
+            ]
+        }
 
     # Generate report
     generator = CSUReportGenerator()
