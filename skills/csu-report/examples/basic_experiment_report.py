@@ -86,10 +86,16 @@ def add_heading_styled(doc, text, level=1):
 
     if level == 1:
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        p.paragraph_format.space_before = Pt(12)
+        p.paragraph_format.space_before = Pt(24)
         p.paragraph_format.space_after = Pt(12)
         p.paragraph_format.first_line_indent = Pt(0)
-    elif level in (2, 3):
+    elif level == 2:
+        p.paragraph_format.space_before = Pt(12)
+        p.paragraph_format.space_after = Pt(6)
+        p.paragraph_format.first_line_indent = Pt(24)
+    elif level == 3:
+        p.paragraph_format.space_before = Pt(6)
+        p.paragraph_format.space_after = Pt(6)
         p.paragraph_format.first_line_indent = Pt(24)
 
     return p
@@ -112,8 +118,43 @@ def add_body_text(doc, text):
         set_east_asian_font(run, FONTS['simsun'])
 
 
-def add_table_styled(doc, data, caption=None, table_num=1):
-    """添加学术风格表格。"""
+def set_cell_border(cell, top=None, bottom=None, left=None, right=None):
+    """设置单元格边框。"""
+    tc = cell._tc
+    tcPr = tc.get_or_add_tcPr()
+    existing = tcPr.find(qn('w:tcBorders'))
+    if existing is not None:
+        tcPr.remove(existing)
+    tcBorders = OxmlElement('w:tcBorders')
+    for edge_name, attrs in [('top', top), ('bottom', bottom), ('left', left), ('right', right)]:
+        if attrs is None:
+            continue
+        element = OxmlElement(f'w:{edge_name}')
+        for key, val in attrs.items():
+            element.set(qn(f'w:{key}'), val)
+        tcBorders.append(element)
+    tcPr.append(tcBorders)
+
+
+def set_cell_shading(cell, color):
+    """设置单元格底色。"""
+    tc = cell._tc
+    tcPr = tc.get_or_add_tcPr()
+    existing = tcPr.find(qn('w:shd'))
+    if existing is not None:
+        tcPr.remove(existing)
+    shd = OxmlElement('w:shd')
+    shd.set(qn('w:fill'), color)
+    shd.set(qn('w:val'), 'clear')
+    tcPr.append(shd)
+
+
+def add_table_styled(doc, data, caption=None, table_num=1, style='academic'):
+    """添加带样式的表格。
+
+    Args:
+        style: 'academic'(学术表格), 'three-line'(三线表), 'simple'(简洁表格)
+    """
     if caption:
         p = doc.add_paragraph()
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -127,6 +168,11 @@ def add_table_styled(doc, data, caption=None, table_num=1):
     table = doc.add_table(rows=rows, cols=cols)
     table.style = 'Table Grid'
 
+    thick = {'sz': '12', 'val': 'single', 'color': '000000', 'space': '0'}
+    thin = {'sz': '4', 'val': 'single', 'color': '000000', 'space': '0'}
+    medium = {'sz': '6', 'val': 'single', 'color': '000000', 'space': '0'}
+    no_b = {'sz': '0', 'val': 'none', 'color': 'auto', 'space': '0'}
+
     for i, row_data in enumerate(data):
         for j, cell_text in enumerate(row_data):
             cell = table.cell(i, j)
@@ -138,17 +184,27 @@ def add_table_styled(doc, data, caption=None, table_num=1):
             run.font.size = Pt(SIZES['五号'])
             set_east_asian_font(run, FONTS['simsun'])
 
-            # 表头加粗+浅灰底色
             if i == 0:
                 run.bold = True
                 run.font.name = FONTS['simhei']
                 set_east_asian_font(run, FONTS['simhei'])
-                tc = cell._tc
-                tcPr = tc.get_or_add_tcPr()
-                shd = OxmlElement('w:shd')
-                shd.set(qn('w:fill'), 'D9E2F3')
-                shd.set(qn('w:val'), 'clear')
-                tcPr.append(shd)
+
+            if style == 'academic':
+                if i == 0:
+                    set_cell_shading(cell, 'D9E2F3')
+                elif i % 2 == 0:
+                    set_cell_shading(cell, 'F2F2F2')
+                set_cell_border(
+                    cell,
+                    top=thick if i == 0 else thin,
+                    bottom=thick if i == rows - 1 else thin,
+                    left=thick if j == 0 else thin,
+                    right=thick if j == cols - 1 else thin,
+                )
+            elif style == 'three-line':
+                top_b = thick if i == 0 else no_b
+                bottom_b = medium if i == 0 else (thick if i == rows - 1 else no_b)
+                set_cell_border(cell, top=top_b, bottom=bottom_b, left=no_b, right=no_b)
 
     doc.add_paragraph()
     return table

@@ -89,7 +89,11 @@ def insert_field(paragraph, field_code):
 
 
 def add_page_header_footer(section, header_title='', is_front_matter=False):
-    """为 section 添加页眉页脚。"""
+    """为 section 添加页眉页脚。
+
+    页眉：左"中南大学" + 右对齐制表符 + 标题
+    页脚：前言罗马数字 / 正文"第X页 共Y页"
+    """
     # 页脚
     footer = section.footer
     footer.is_linked_to_previous = False
@@ -100,23 +104,49 @@ def add_page_header_footer(section, header_title='', is_front_matter=False):
         insert_field(p, 'PAGE \\* ROMAN')
     else:
         r = p.add_run('第')
-        set_run_font(r, size=9)
+        set_run_font(r, cn_font=FONTS['simsun'], size=SIZES['小五'])
         insert_field(p, 'PAGE')
         r2 = p.add_run('页 共')
-        set_run_font(r2, size=9)
+        set_run_font(r2, cn_font=FONTS['simsun'], size=SIZES['小五'])
         insert_field(p, 'NUMPAGES')
         r3 = p.add_run('页')
-        set_run_font(r3, size=9)
+        set_run_font(r3, cn_font=FONTS['simsun'], size=SIZES['小五'])
 
-    # 页眉
+    # 页眉：左"中南大学" + tab + 右标题
     header = section.header
     header.is_linked_to_previous = False
     hp = header.paragraphs[0] if header.paragraphs else header.add_paragraph()
-    hp.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-    hr = hp.add_run(header_title)
-    hr.font.name = FONTS['simhei']
-    hr.font.size = Pt(SIZES['小五'])
-    set_east_asian_font(hr, FONTS['simhei'])
+    hp.alignment = WD_ALIGN_PARAGRAPH.LEFT
+
+    # tab stop 位置 = 21 - 3 - 2 = 16cm
+    from docx.shared import Cm
+    tab_stops = hp.paragraph_format.tab_stops
+    tab_stops.add_tab_stop(Cm(16.0), WD_ALIGN_PARAGRAPH.RIGHT)
+
+    r_left = hp.add_run('中南大学')
+    r_left.font.name = FONTS['simhei']
+    r_left.font.size = Pt(SIZES['小五'])
+    set_east_asian_font(r_left, FONTS['simhei'])
+
+    hp.add_run('\t')
+
+    r_right = hp.add_run(header_title)
+    r_right.font.name = FONTS['simhei']
+    r_right.font.size = Pt(SIZES['小五'])
+    set_east_asian_font(r_right, FONTS['simhei'])
+
+
+def add_section_break(doc, header_title='', is_front_matter=False):
+    """添加新分节并设置页眉页脚。"""
+    new_section = doc.add_section()
+    new_section.page_width = Cm(21.0)
+    new_section.page_height = Cm(29.7)
+    new_section.top_margin = Cm(2.5)
+    new_section.bottom_margin = Cm(2.5)
+    new_section.left_margin = Cm(3.0)
+    new_section.right_margin = Cm(2.0)
+    add_page_header_footer(new_section, header_title=header_title, is_front_matter=is_front_matter)
+    return new_section
 
 
 def add_heading_styled(doc, text, level=1):
@@ -150,10 +180,16 @@ def add_heading_styled(doc, text, level=1):
 
     if level == 1:
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        p.paragraph_format.space_before = Pt(12)
+        p.paragraph_format.space_before = Pt(24)
         p.paragraph_format.space_after = Pt(12)
         p.paragraph_format.first_line_indent = Pt(0)
-    elif level in (2, 3):
+    elif level == 2:
+        p.paragraph_format.space_before = Pt(12)
+        p.paragraph_format.space_after = Pt(6)
+        p.paragraph_format.first_line_indent = Pt(24)
+    elif level == 3:
+        p.paragraph_format.space_before = Pt(6)
+        p.paragraph_format.space_after = Pt(6)
         p.paragraph_format.first_line_indent = Pt(24)
 
     return p
@@ -178,8 +214,8 @@ def add_body_text(doc, text):
 def add_abstract_cn(doc, abstract, keywords):
     p_title = doc.add_paragraph()
     p_title.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p_title.paragraph_format.space_before = Pt(12)
-    p_title.paragraph_format.space_after = Pt(12)
+    p_title.paragraph_format.space_before = Pt(24)
+    p_title.paragraph_format.space_after = Pt(24)
     run_title = p_title.add_run('摘  要')
     run_title.font.name = FONTS['simhei']
     run_title.font.size = Pt(SIZES['三号'])
@@ -190,6 +226,7 @@ def add_abstract_cn(doc, abstract, keywords):
 
     p_kw = doc.add_paragraph()
     p_kw.paragraph_format.space_before = Pt(12)
+    p_kw.paragraph_format.space_after = Pt(0)
     r1 = p_kw.add_run('关键词：')
     r1.font.name = FONTS['simsun']
     r1.font.size = Pt(SIZES['小四'])
@@ -207,8 +244,8 @@ def add_abstract_en(doc, abstract, keywords, title_en=None):
     if title_en:
         p_title = doc.add_paragraph()
         p_title.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        p_title.paragraph_format.space_before = Pt(12)
-        p_title.paragraph_format.space_after = Pt(12)
+        p_title.paragraph_format.space_before = Pt(24)
+        p_title.paragraph_format.space_after = Pt(24)
         run_title = p_title.add_run(title_en)
         run_title.font.name = FONTS['times']
         run_title.font.size = Pt(SIZES['小三'])
@@ -216,8 +253,8 @@ def add_abstract_en(doc, abstract, keywords, title_en=None):
 
     p_abs = doc.add_paragraph()
     p_abs.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p_abs.paragraph_format.space_before = Pt(12)
-    p_abs.paragraph_format.space_after = Pt(12)
+    p_abs.paragraph_format.space_before = Pt(24)
+    p_abs.paragraph_format.space_after = Pt(24)
     run_abs = p_abs.add_run('ABSTRACT')
     run_abs.font.name = FONTS['times']
     run_abs.font.size = Pt(SIZES['三号'])
@@ -232,6 +269,7 @@ def add_abstract_en(doc, abstract, keywords, title_en=None):
 
     p_kw = doc.add_paragraph()
     p_kw.paragraph_format.space_before = Pt(12)
+    p_kw.paragraph_format.space_after = Pt(0)
     r1 = p_kw.add_run('Key words: ')
     r1.font.name = FONTS['times']
     r1.font.size = Pt(SIZES['小四'])
@@ -246,7 +284,7 @@ def add_abstract_en(doc, abstract, keywords, title_en=None):
 def add_toc_placeholder(doc):
     p_title = doc.add_paragraph()
     p_title.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p_title.paragraph_format.space_before = Pt(12)
+    p_title.paragraph_format.space_before = Pt(24)
     p_title.paragraph_format.space_after = Pt(12)
     run_title = p_title.add_run('目  录')
     run_title.font.name = FONTS['simhei']
@@ -318,7 +356,26 @@ def add_figure(doc, fig, caption=None, fig_num=1, width_cm=12):
     plt.close(fig)
 
 
-def add_table_styled(doc, data, caption=None, table_num=1):
+def set_cell_border(cell, top=None, bottom=None, left=None, right=None):
+    """设置单元格边框。"""
+    tc = cell._tc
+    tcPr = tc.get_or_add_tcPr()
+    existing = tcPr.find(qn('w:tcBorders'))
+    if existing is not None:
+        tcPr.remove(existing)
+    tcBorders = OxmlElement('w:tcBorders')
+    for edge_name, attrs in [('top', top), ('bottom', bottom), ('left', left), ('right', right)]:
+        if attrs is None:
+            continue
+        element = OxmlElement(f'w:{edge_name}')
+        for key, val in attrs.items():
+            element.set(qn(f'w:{key}'), val)
+        tcBorders.append(element)
+    tcPr.append(tcBorders)
+
+
+def add_table_styled(doc, data, caption=None, table_num=1, style='three-line'):
+    """添加带样式的表格。毕业论文默认使用三线表。"""
     if caption:
         p = doc.add_paragraph()
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -331,6 +388,10 @@ def add_table_styled(doc, data, caption=None, table_num=1):
     cols = len(data[0]) if data else 0
     table = doc.add_table(rows=rows, cols=cols)
     table.style = 'Table Grid'
+
+    thick = {'sz': '12', 'val': 'single', 'color': '000000', 'space': '0'}
+    medium = {'sz': '6', 'val': 'single', 'color': '000000', 'space': '0'}
+    no_b = {'sz': '0', 'val': 'none', 'color': 'auto', 'space': '0'}
 
     for i, row_data in enumerate(data):
         for j, cell_text in enumerate(row_data):
@@ -346,12 +407,27 @@ def add_table_styled(doc, data, caption=None, table_num=1):
                 run.bold = True
                 run.font.name = FONTS['simhei']
                 set_east_asian_font(run, FONTS['simhei'])
-                tc = cell._tc
-                tcPr = tc.get_or_add_tcPr()
-                shd = OxmlElement('w:shd')
-                shd.set(qn('w:fill'), 'D9E2F3')
-                shd.set(qn('w:val'), 'clear')
-                tcPr.append(shd)
+
+            if style == 'three-line':
+                top_b = thick if i == 0 else no_b
+                bottom_b = medium if i == 0 else (thick if i == rows - 1 else no_b)
+                set_cell_border(cell, top=top_b, bottom=bottom_b, left=no_b, right=no_b)
+            elif style == 'academic':
+                if i == 0:
+                    tc = cell._tc
+                    tcPr = tc.get_or_add_tcPr()
+                    shd = OxmlElement('w:shd')
+                    shd.set(qn('w:fill'), 'D9E2F3')
+                    shd.set(qn('w:val'), 'clear')
+                    tcPr.append(shd)
+                thin = {'sz': '4', 'val': 'single', 'color': '000000', 'space': '0'}
+                set_cell_border(
+                    cell,
+                    top=thick if i == 0 else thin,
+                    bottom=thick if i == rows - 1 else thin,
+                    left=thick if j == 0 else thin,
+                    right=thick if j == cols - 1 else thin,
+                )
 
     doc.add_paragraph()
     return table
@@ -455,15 +531,7 @@ def main():
     # ----------------------------------------------------------
     # 正文部分：切换为阿拉伯页码
     # ----------------------------------------------------------
-    # 新分节用于正文
-    body_section = doc.add_section()
-    body_section.page_width = Cm(21.0)
-    body_section.page_height = Cm(29.7)
-    body_section.top_margin = Cm(2.5)
-    body_section.bottom_margin = Cm(2.5)
-    body_section.left_margin = Cm(3.0)
-    body_section.right_margin = Cm(2.0)
-    add_page_header_footer(body_section, header_title=thesis_title, is_front_matter=False)
+    add_section_break(doc, header_title=thesis_title, is_front_matter=False)
 
     # ----------------------------------------------------------
     # 第1章 绪论

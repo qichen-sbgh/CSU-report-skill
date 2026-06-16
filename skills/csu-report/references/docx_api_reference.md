@@ -160,7 +160,48 @@ buf.seek(0)
 doc.add_picture(buf, width=Cm(12))
 ```
 
-## 7. 分节
+## 7. 列表格式化
+
+### 7.1 列表检测
+
+模板的 `add_body_text()` 已内置列表检测，支持以下格式：
+
+| 格式 | 示例 |
+|------|------|
+| 中文数字 | 一、二、三… |
+| 带括号中文 | （一）（二）（三）… |
+| 阿拉伯数字 | 1. / 1、/ (1) / （1） |
+| 罗马数字 | I. II. III. / i. ii. iii. |
+| 圆圈数字 | ① ② ③… |
+| 项目符号 | - / • / · |
+
+### 7.2 多级缩进
+
+通过前导空格/制表符判断层级：
+
+```python
+text = """一、一级列表项
+  1. 二级列表项（前导2空格）
+    (1) 三级列表项（前导4空格）
+  2. 又一个二级列表项
+二、另一个一级列表项"""
+add_body_text(doc, text)
+```
+
+### 7.3 手动设置列表格式
+
+如需更精细控制，可直接操作段落格式：
+
+```python
+p = doc.add_paragraph()
+p.paragraph_format.first_line_indent = Pt(0)    # 列表项无首行缩进
+p.paragraph_format.left_indent = Pt(24)          # 左缩进2字符
+p.paragraph_format.line_spacing = 1.5
+run = p.add_run('1. 列表内容')
+set_run_font(run, cn_font='SimSun', size=12)
+```
+
+## 8. 分节
 
 ```python
 new_section = doc.add_section()   # 添加分节符
@@ -174,9 +215,9 @@ new_section.left_margin = Cm(3.0)
 new_section.right_margin = Cm(2.0)
 ```
 
-## 8. 页眉页脚
+## 9. 页眉页脚
 
-### 8.1 基本设置
+### 9.1 基本设置
 
 ```python
 section = doc.sections[0]
@@ -196,7 +237,7 @@ fp = footer.paragraphs[0]
 fp.alignment = WD_ALIGN_PARAGRAPH.CENTER
 ```
 
-### 8.2 插入 Word 域代码（页码）
+### 9.2 插入 Word 域代码（页码）
 
 ```python
 from docx.oxml import OxmlElement
@@ -240,7 +281,7 @@ insert_field(fp, 'PAGE')                        # 阿拉伯数字页码
 # insert_field(fp, 'NUMPAGES')                  # 总页数
 ```
 
-## 9. 字号对照表
+## 10. 字号对照表
 
 | 中文名 | 英文名 | pt值 |
 |--------|--------|------|

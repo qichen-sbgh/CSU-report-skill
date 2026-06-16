@@ -79,10 +79,16 @@ def add_heading_styled(doc, text, level=1):
 
     if level == 1:
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        p.paragraph_format.space_before = Pt(12)
+        p.paragraph_format.space_before = Pt(24)
         p.paragraph_format.space_after = Pt(12)
         p.paragraph_format.first_line_indent = Pt(0)
-    elif level in (2, 3):
+    elif level == 2:
+        p.paragraph_format.space_before = Pt(12)
+        p.paragraph_format.space_after = Pt(6)
+        p.paragraph_format.first_line_indent = Pt(24)
+    elif level == 3:
+        p.paragraph_format.space_before = Pt(6)
+        p.paragraph_format.space_after = Pt(6)
         p.paragraph_format.first_line_indent = Pt(24)
 
     return p

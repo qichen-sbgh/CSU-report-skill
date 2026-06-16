@@ -15,6 +15,7 @@ CSU 报告脚本模板
 """
 
 import io
+import re
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
@@ -104,30 +105,99 @@ def add_heading_styled(doc, text, level=1):
     # 段落格式
     if level == 1:
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        p.paragraph_format.space_before = Pt(12)
+        p.paragraph_format.space_before = Pt(24)
         p.paragraph_format.space_after = Pt(12)
         p.paragraph_format.first_line_indent = Pt(0)
-    elif level in (2, 3):
+    elif level == 2:
+        p.paragraph_format.space_before = Pt(12)
+        p.paragraph_format.space_after = Pt(6)
+        p.paragraph_format.first_line_indent = Pt(24)
+    elif level == 3:
+        p.paragraph_format.space_before = Pt(6)
+        p.paragraph_format.space_after = Pt(6)
         p.paragraph_format.first_line_indent = Pt(24)
 
     return p
 
 
+# 列表项正则：匹配各类序号和项目符号
+_LIST_PATTERNS = [
+    # 中文数字：一、二、三… / 一. / 一、
+    re.compile(r'^[\s　]*(一|二|三|四|五|六|七|八|九|十)[、.．]'),
+    # 带括号中文数字：（一）（二）…
+    re.compile(r'^[\s　]*[（\(](一|二|三|四|五|六|七|八|九|十)[）\)]'),
+    # 阿拉伯数字：1. / 1、/ 1）/ (1)
+    re.compile(r'^[\s　]*[\(（]?\d+[.、）\)]'),
+    # 罗马数字：I. / II. / i. / ii.
+    re.compile(r'^[\s　]*(I{1,3}|IV|V|VI{0,3}|IX|X|i{1,3}|iv|v|vi{0,3}|ix|x)[.、]'),
+    # 圆圈数字：① ② ③…
+    re.compile(r'^[\s　]*[①②③④⑤⑥⑦⑧⑨⑩]'),
+    # 项目符号：- / • / ·
+    re.compile(r'^[\s　]*[-•·]'),
+]
+
+
+def _detect_list_level(line):
+    """检测列表行的缩进层级和内容。
+
+    Returns:
+        (level, content): level 0=正文, 1=一级列表, 2=二级列表, 3=三级列表
+    """
+    # 计算缩进（前导空格/制表符）
+    stripped = line.lstrip(' \t　')
+    indent_chars = len(line) - len(stripped)
+
+    # 检测是否为列表项
+    is_list = any(pat.match(line) for pat in _LIST_PATTERNS)
+
+    if not is_list:
+        return 0, line.strip()
+
+    # 根据缩进判断层级
+    if indent_chars >= 4:
+        level = 3
+    elif indent_chars >= 2:
+        level = 2
+    else:
+        level = 1
+
+    return level, stripped
+
+
 def add_body_text(doc, text):
     """添加正文段落。小四号宋体，首行缩进两个汉字，1.5倍行距。
 
-    每个非空行作为一个独立段落。
+    自动检测列表项并设置相应格式：
+    - 列表项无首行缩进，使用悬挂缩进
+    - 支持中文序号、阿拉伯数字、圆圈数字、罗马数字、项目符号等
+    - 根据前导空格判断多级缩进
     """
     if not text:
         return
     for line in text.strip().split('\n'):
-        line = line.strip()
-        if not line:
+        line_stripped = line.strip()
+        if not line_stripped:
             continue
+
+        level, content = _detect_list_level(line)
+
         p = doc.add_paragraph()
-        p.paragraph_format.first_line_indent = Pt(24)
         p.paragraph_format.line_spacing = 1.5
-        run = p.add_run(line)
+
+        if level == 0:
+            # 普通正文段落：首行缩进两个汉字
+            p.paragraph_format.first_line_indent = Pt(24)
+        else:
+            # 列表项：无首行缩进，根据层级设置左缩进
+            p.paragraph_format.first_line_indent = Pt(0)
+            if level == 1:
+                p.paragraph_format.left_indent = Pt(0)
+            elif level == 2:
+                p.paragraph_format.left_indent = Pt(24)   # 2字符
+            elif level == 3:
+                p.paragraph_format.left_indent = Pt(48)   # 4字符
+
+        run = p.add_run(content)
         set_run_font(run, cn_font=FONTS['simsun'], size=SIZES['小四'])
 
 
@@ -162,14 +232,46 @@ def add_figure(doc, fig, caption=None, fig_num=1, width_cm=12):
     plt.close(fig)
 
 
-def add_table_styled(doc, data, caption=None, table_num=1):
-    """添加学术风格表格。
+def set_cell_border(cell, top=None, bottom=None, left=None, right=None):
+    """设置单元格边框。每个参数为 dict: {'sz', 'val', 'color', 'space'}"""
+    tc = cell._tc
+    tcPr = tc.get_or_add_tcPr()
+    existing = tcPr.find(qn('w:tcBorders'))
+    if existing is not None:
+        tcPr.remove(existing)
+    tcBorders = OxmlElement('w:tcBorders')
+    for edge_name, attrs in [('top', top), ('bottom', bottom), ('left', left), ('right', right)]:
+        if attrs is None:
+            continue
+        element = OxmlElement(f'w:{edge_name}')
+        for key, val in attrs.items():
+            element.set(qn(f'w:{key}'), val)
+        tcBorders.append(element)
+    tcPr.append(tcBorders)
+
+
+def set_cell_shading(cell, color):
+    """设置单元格底色。color 如 'D9E2F3'。"""
+    tc = cell._tc
+    tcPr = tc.get_or_add_tcPr()
+    existing = tcPr.find(qn('w:shd'))
+    if existing is not None:
+        tcPr.remove(existing)
+    shd = OxmlElement('w:shd')
+    shd.set(qn('w:fill'), color)
+    shd.set(qn('w:val'), 'clear')
+    tcPr.append(shd)
+
+
+def add_table_styled(doc, data, caption=None, table_num=1, style='academic'):
+    """添加带样式的表格。
 
     Args:
         doc: Document 对象
         data: 二维列表，第一行为表头
         caption: 表题文本（不含"表X"前缀）
         table_num: 表序号
+        style: 表格样式 — 'academic'(学术表格), 'three-line'(三线表), 'simple'(简洁表格)
     Returns:
         table 对象
     """
@@ -185,6 +287,12 @@ def add_table_styled(doc, data, caption=None, table_num=1):
     table = doc.add_table(rows=rows, cols=cols)
     table.style = 'Table Grid'
 
+    # 边框定义
+    thick_border = {'sz': '12', 'val': 'single', 'color': '000000', 'space': '0'}  # 1.5pt
+    thin_border = {'sz': '4', 'val': 'single', 'color': '000000', 'space': '0'}    # 0.5pt
+    medium_border = {'sz': '6', 'val': 'single', 'color': '000000', 'space': '0'}  # 0.75pt
+    no_border = {'sz': '0', 'val': 'none', 'color': 'auto', 'space': '0'}
+
     for i, row_data in enumerate(data):
         for j, cell_text in enumerate(row_data):
             cell = table.cell(i, j)
@@ -194,16 +302,31 @@ def add_table_styled(doc, data, caption=None, table_num=1):
             run = p.add_run(str(cell_text))
 
             if i == 0:
-                # 表头：黑体加粗 + 浅灰底色
                 set_run_font(run, cn_font=FONTS['simhei'], size=SIZES['五号'], bold=True)
-                tc = cell._tc
-                tcPr = tc.get_or_add_tcPr()
-                shd = OxmlElement('w:shd')
-                shd.set(qn('w:fill'), 'D9E2F3')
-                shd.set(qn('w:val'), 'clear')
-                tcPr.append(shd)
             else:
                 set_run_font(run, cn_font=FONTS['simsun'], size=SIZES['五号'])
+
+            if style == 'academic':
+                # 学术表格：外粗内细边框 + 表头底色 + 斑马纹
+                if i == 0:
+                    set_cell_shading(cell, 'D9E2F3')
+                elif i % 2 == 0:
+                    set_cell_shading(cell, 'F2F2F2')
+                set_cell_border(
+                    cell,
+                    top=thick_border if i == 0 else thin_border,
+                    bottom=thick_border if i == rows - 1 else thin_border,
+                    left=thick_border if j == 0 else thin_border,
+                    right=thick_border if j == cols - 1 else thin_border,
+                )
+
+            elif style == 'three-line':
+                # 三线表：仅顶线、表头下线、底线
+                top_border = thick_border if i == 0 else no_border
+                bottom_border = medium_border if i == 0 else (thick_border if i == rows - 1 else no_border)
+                set_cell_border(cell, top=top_border, bottom=bottom_border, left=no_border, right=no_border)
+
+            # style == 'simple' 时使用默认 Table Grid，无需额外设置
 
     doc.add_paragraph()
     return table
@@ -213,8 +336,8 @@ def add_abstract_cn(doc, abstract, keywords):
     """添加中文摘要。"""
     p_title = doc.add_paragraph()
     p_title.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p_title.paragraph_format.space_before = Pt(12)
-    p_title.paragraph_format.space_after = Pt(12)
+    p_title.paragraph_format.space_before = Pt(24)
+    p_title.paragraph_format.space_after = Pt(24)
     run_title = p_title.add_run('摘  要')
     set_run_font(run_title, cn_font=FONTS['simhei'], size=SIZES['三号'], bold=True)
 
@@ -222,6 +345,7 @@ def add_abstract_cn(doc, abstract, keywords):
 
     p_kw = doc.add_paragraph()
     p_kw.paragraph_format.space_before = Pt(12)
+    p_kw.paragraph_format.space_after = Pt(0)
     r1 = p_kw.add_run('关键词：')
     set_run_font(r1, cn_font=FONTS['simsun'], size=SIZES['小四'], bold=True)
     r2 = p_kw.add_run(keywords)
@@ -235,8 +359,8 @@ def add_abstract_en(doc, abstract, keywords, title_en=None):
     if title_en:
         p_title = doc.add_paragraph()
         p_title.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        p_title.paragraph_format.space_before = Pt(12)
-        p_title.paragraph_format.space_after = Pt(12)
+        p_title.paragraph_format.space_before = Pt(24)
+        p_title.paragraph_format.space_after = Pt(24)
         run_title = p_title.add_run(title_en)
         run_title.font.name = FONTS['times']
         run_title.font.size = Pt(SIZES['小三'])
@@ -244,8 +368,8 @@ def add_abstract_en(doc, abstract, keywords, title_en=None):
 
     p_abs = doc.add_paragraph()
     p_abs.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p_abs.paragraph_format.space_before = Pt(12)
-    p_abs.paragraph_format.space_after = Pt(12)
+    p_abs.paragraph_format.space_before = Pt(24)
+    p_abs.paragraph_format.space_after = Pt(24)
     run_abs = p_abs.add_run('ABSTRACT')
     run_abs.font.name = FONTS['times']
     run_abs.font.size = Pt(SIZES['三号'])
@@ -260,6 +384,7 @@ def add_abstract_en(doc, abstract, keywords, title_en=None):
 
     p_kw = doc.add_paragraph()
     p_kw.paragraph_format.space_before = Pt(12)
+    p_kw.paragraph_format.space_after = Pt(0)
     r1 = p_kw.add_run('Key words: ')
     r1.font.name = FONTS['times']
     r1.font.size = Pt(SIZES['小四'])
@@ -275,7 +400,7 @@ def add_toc_placeholder(doc):
     """添加目录占位（红色提示文字）。"""
     p_title = doc.add_paragraph()
     p_title.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p_title.paragraph_format.space_before = Pt(12)
+    p_title.paragraph_format.space_before = Pt(24)
     p_title.paragraph_format.space_after = Pt(12)
     run_title = p_title.add_run('目  录')
     set_run_font(run_title, cn_font=FONTS['simhei'], size=SIZES['三号'], bold=True)
@@ -290,8 +415,37 @@ def add_toc_placeholder(doc):
     doc.add_page_break()
 
 
+def add_section_break(doc, header_title='', is_front_matter=False):
+    """添加新分节并设置页眉页脚。
+
+    用于毕业论文等需要前言/正文分节管理的报告：
+    - 前言部分：罗马数字页码
+    - 正文部分：阿拉伯数字"第X页 共Y页"
+
+    Args:
+        doc: Document 对象
+        header_title: 页眉右侧文字（如论文标题）
+        is_front_matter: True 用罗马数字页码，False 用"第X页 共Y页"
+    Returns:
+        新的 Section 对象
+    """
+    new_section = doc.add_section()
+    new_section.page_width = Cm(21.0)
+    new_section.page_height = Cm(29.7)
+    new_section.top_margin = Cm(2.5)
+    new_section.bottom_margin = Cm(2.5)
+    new_section.left_margin = Cm(3.0)
+    new_section.right_margin = Cm(2.0)
+
+    add_page_numbering(new_section, header_title=header_title, is_front_matter=is_front_matter)
+    return new_section
+
+
 def add_page_numbering(section, header_title='', is_front_matter=False):
     """为 section 添加页眉页脚。
+
+    页眉：左对齐"中南大学" + 右对齐制表符 + 报告标题
+    页脚：前言部分罗马数字 / 正文部分"第X页 共Y页"
 
     Args:
         section: docx Section 对象
@@ -308,23 +462,40 @@ def add_page_numbering(section, header_title='', is_front_matter=False):
         _insert_field(p, 'PAGE \\* ROMAN')
     else:
         r = p.add_run('第')
-        set_run_font(r, size=SIZES['小五'])
+        set_run_font(r, cn_font=FONTS['simsun'], size=SIZES['小五'])
         _insert_field(p, 'PAGE')
         r2 = p.add_run('页 共')
-        set_run_font(r2, size=SIZES['小五'])
+        set_run_font(r2, cn_font=FONTS['simsun'], size=SIZES['小五'])
         _insert_field(p, 'NUMPAGES')
         r3 = p.add_run('页')
-        set_run_font(r3, size=SIZES['小五'])
+        set_run_font(r3, cn_font=FONTS['simsun'], size=SIZES['小五'])
 
     # --- 页眉 ---
     header = section.header
     header.is_linked_to_previous = False
     hp = header.paragraphs[0] if header.paragraphs else header.add_paragraph()
-    hp.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-    hr = hp.add_run(header_title)
-    hr.font.name = FONTS['simhei']
-    hr.font.size = Pt(SIZES['小五'])
-    set_east_asian_font(hr, FONTS['simhei'])
+    hp.alignment = WD_ALIGN_PARAGRAPH.LEFT
+
+    # 计算 tab stop 位置 = 页面宽度 - 左边距 - 右边距
+    # A4: 21cm, 左3cm, 右2cm → 正文区宽16cm → tab 在16cm处
+    tab_stops = hp.paragraph_format.tab_stops
+    tab_pos = Cm(16.0)  # 21.0 - 3.0 - 2.0
+    tab_stops.add_tab_stop(tab_pos, WD_ALIGN_PARAGRAPH.RIGHT)
+
+    # 左侧：中南大学
+    r_left = hp.add_run('中南大学')
+    r_left.font.name = FONTS['simhei']
+    r_left.font.size = Pt(SIZES['小五'])
+    set_east_asian_font(r_left, FONTS['simhei'])
+
+    # Tab 分隔
+    hp.add_run('\t')
+
+    # 右侧：报告标题
+    r_right = hp.add_run(header_title)
+    r_right.font.name = FONTS['simhei']
+    r_right.font.size = Pt(SIZES['小五'])
+    set_east_asian_font(r_right, FONTS['simhei'])
 
 
 def _insert_field(paragraph, field_code):
@@ -452,7 +623,8 @@ def main():
     # add_table_styled(doc, [
     #     ['列1', '列2', '列3'],
     #     ['数据1', '数据2', '数据3'],
-    # ], caption='表格标题', table_num=1)
+    # ], caption='表格标题', table_num=1, style='academic')
+    # style 可选: 'academic'(学术表格,默认), 'three-line'(三线表), 'simple'(简洁表格)
 
     # ----------------------------------------------------------
     # 6. 图表（如有）

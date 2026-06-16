@@ -308,7 +308,19 @@ def set_east_asian_font(run, font_name):
 
 ### 表格
 - 表题在表格上方，黑体五号居中，格式"表X  表题"
-- 使用 `add_table_styled()` 函数（已内置表头底色和字体设置）
+- 使用 `add_table_styled()` 函数，支持三种样式：
+  - `style='academic'`（默认）：学术表格，表头浅灰底色 + 斑马纹 + 外粗内细边框
+  - `style='three-line'`：三线表，仅顶线/表头下线/底线，适合毕业论文
+  - `style='simple'`：简洁表格，Word 默认 Table Grid 样式
+
+### 图表
+- 使用 matplotlib 生成图表，PNG 格式 300 DPI
+- 使用 `add_figure()` 函数嵌入 Word 文档
+- 图题在图片下方，黑体五号居中，格式"图X  图题"
+- 图片宽度默认 12cm（页面约85%）
+- 支持所有 matplotlib 图表类型：折线图、柱状图、散点图、饼图、箱线图、直方图、热力图、雷达图、3D图
+- 图表样式使用 `set_academic_matplotlib_style()` 统一配置
+- 配色方案：`ACADEMIC_COLORS = ['#2E5E8E', '#E8594F', '#4DAF4A', '#984EA3', '#FF7F00']`
 
 ---
 
@@ -316,10 +328,10 @@ def set_east_asian_font(run, font_name):
 
 以下文件在需要特殊操作时参考，**正常流程不需要读取**：
 
-- `references/formatting_guide.md` — 完整 CSU 格式规范原文
-- `references/docx_api_reference.md` — python-docx API 速查（复杂表格合并、特殊格式等）
-- `references/table_styles.md` — 三线表、简洁表格等样式模板
-- `references/matplotlib_styles.md` — 各类图表（折线/柱状/散点/饼图/箱线/热力/雷达/3D）的完整代码
+- `references/formatting_guide.md` — 完整 CSU 格式规范原文（含段落间距规范）
+- `references/docx_api_reference.md` — python-docx API 速查（表格合并、列表格式化、域代码等）
+- `references/table_styles.md` — 学术表格、三线表、简洁表格的完整代码模板
+- `references/matplotlib_styles.md` — matplotlib 学术风格配置 + 各类图表（折线/柱状/散点/饼图/箱线/直方/热力/雷达/3D）完整示例代码
 - `examples/` — 各报告类型的完整示例脚本
 
 ## Dependencies
