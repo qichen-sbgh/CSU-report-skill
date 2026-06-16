@@ -7,7 +7,7 @@ description: "Use this skill whenever the user wants to create, generate, or for
 
 ## Overview
 
-This skill generates Word documents (.docx) that comply with Central South University (中南大学) academic formatting standards. It supports multiple report types including experiment reports, course reports, practice reports, graduation theses, and course design documents.
+This skill generates Word documents (.docx) that comply with Central South University (中南大学) academic formatting standards. **The core approach is: LLM generates a complete Python script, then executes it to produce the .docx file.**
 
 ## Supported Report Types
 
@@ -20,23 +20,11 @@ This skill generates Word documents (.docx) that comply with Central South Unive
 | `course-design` | 课程设计 | Course design projects |
 | `custom` | 自定义 | Custom report with user-specified sections |
 
-## Quick Start
+## Workflow
 
-### Step 1: Check for Existing Templates
+### Step 1: Gather Information
 
-Before generating a new document, check if the user has existing CSU templates:
-
-```bash
-# Check for templates in common locations
-ls -la ~/Documents/*.docx 2>/dev/null | grep -i "中南\|CSU\|模板"
-ls -la ~/Desktop/*.docx 2>/dev/null | grep -i "中南\|CSU\|模板"
-```
-
-If templates exist, use the existing docx skill to edit them rather than creating from scratch.
-
-### Step 2: Gather Information
-
-Collect the following information from the user:
+Collect the following from the user:
 
 **Required for all reports:**
 - Report type (experiment/course/practice/graduation/course-design/custom)
@@ -44,48 +32,108 @@ Collect the following information from the user:
 - Submission date
 
 **Content information:**
-- Abstract (Chinese and English)
+- Abstract (Chinese and English, if applicable)
 - Main body content or outline
 - References（仅当用户主动提供时包含，不要自动生成占位内容）
 - Acknowledgments（仅当用户主动要求时包含）
+- Tables and figures（仅当用户提供数据时生成）
 
-**注意：** 不需要收集学生个人信息（姓名、学号、专业班级、指导教师、学院），因为封面页不再自动生成，用户会自行从官方模板复制封面页并填写信息。
+**注意：** 不需要收集学生个人信息（姓名、学号、专业班级、指导教师、学院），封面页不自动生成，用户会自行从官方模板复制。
 
-### Step 3: Generate the Document
+### Step 2: Select Reference Materials
 
-Use the Python script to generate the document:
+根据报告类型，读取以下参考资料：
 
-```bash
-python scripts/csu_report_generator.py \
-  --type "experiment" \
-  --title "实验报告标题" \
-  --date "2026年6月" \
-  --output "实验报告.docx"
+**格式规范（所有报告通用）：**
+- `references/formatting_guide.md` — CSU 格式规范（页面设置、字体、页眉页脚等）
+
+**API 速查（生成脚本时参考）：**
+- `references/docx_api_reference.md` — python-docx API 速查
+
+**样式参考（需要表格或图表时参考）：**
+- `references/table_styles.md` — 表格样式参考（学术表格、三线表、简洁表格）
+- `references/matplotlib_styles.md` — matplotlib 学术风格配置（图表类型、配色、嵌入 Word）
+
+**示例脚本（对应类型的完整示例）：**
+- `examples/basic_experiment_report.py` — 实验报告示例
+- `examples/course_report_with_charts.py` — 带图表的课程报告示例
+- `examples/graduation_thesis.py` — 毕业论文示例
+- `examples/practice_report.py` — 实践报告示例
+
+**脚本模板：**
+- `templates/script_template.py` — 脚本骨架（辅助函数和主流程框架）
+
+### Step 3: Generate Python Script
+
+基于参考资料和用户需求，生成一个完整的、可直接执行的 Python 脚本。
+
+**脚本生成规则：**
+
+1. **自包含**：脚本必须包含所有必要的导入语句和辅助函数，不依赖外部模块（除 python-docx 和 matplotlib）
+2. **可直接执行**：`python script.py` 即可运行，无需额外参数
+3. **遵循 CSU 规范**：字体、字号、间距、页眉页脚等严格遵循 `formatting_guide.md` 中的规范
+4. **封面页不生成**：封面页由用户手动从官方模板复制，脚本中可添加红色占位提示
+5. **东亚字体设置**：必须使用 XML 操作设置 `w:rFonts` 的 `w:eastAsia` 属性
+6. **UTF-8 编码**：脚本文件使用 UTF-8 编码
+
+**脚本结构要求：**
+
+```python
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""脚本说明"""
+
+# 1. 导入
+from docx import Document
+# ...
+
+# 2. 常量定义（字号、字体）
+SIZES = {'三号': 16, '小四': 12, '五号': 10.5, ...}
+FONTS = {'simhei': 'SimHei', 'simsun': 'SimSun', ...}
+
+# 3. 辅助函数（set_east_asian_font, add_heading_styled, add_body_text, ...）
+
+# 4. main() 主流程
+def main():
+    doc = Document()
+    # 页面设置
+    # 封面占位（可选）
+    # 摘要（可选）
+    # 目录占位（可选）
+    # 正文章节
+    # 表格/图表（如有数据）
+    # 参考文献（可选）
+    # 致谢（可选）
+    doc.save('output.docx')
+
+if __name__ == '__main__':
+    main()
 ```
 
-## Important: Manual Copy Required (Graduation Thesis Only)
+### Step 4: Save and Execute Script
 
-The following sections are **NOT auto-generated** for graduation theses. The script will create placeholder pages with red notes. The user must manually copy the real content from official CSU templates:
+1. 将生成的脚本保存到临时位置
+2. 使用执行器运行脚本：
 
-1. **原创性声明（Originality Declaration）** — 使用 `resource/附件6：中南大学毕业论文（设计）模版.doc`
-2. **使用授权书（Copyright Authorization）** — 使用 `resource/附件6：中南大学毕业论文（设计）模版.doc`
+```bash
+python scripts/run_report.py /path/to/generated_script.py [output_dir]
+```
 
-**封面页（Cover Page）** 不再自动生成，用户需自行从官方模板复制并填写个人信息。
+执行器功能：
+- 超时保护（60秒）
+- 捕获 stdout/stderr
+- 自动识别新生成的 .docx 文件
+- UTF-8 编码处理
 
-When generating graduation thesis, inform the user that the declaration/authorization pages are placeholders and they need to:
-1. Open the official template file
-2. Copy the corresponding page
-3. Fill in their information
-4. Replace the placeholder page in the generated document
+### Step 5: Deliver Result
 
-## Important: Optional Sections — Ask Before Including
-
-The following sections should **NOT be automatically included**. Only generate them when the user explicitly requests:
-
-- **参考文献（References）** — 实验报告、实践报告等通常不需要参考文献。毕业论文、课程报告等如用户未提供参考文献内容，也不应自动生成占位内容。
-- **致谢（Acknowledgments）** — 不是所有报告类型都需要致谢。仅在用户主动要求时生成。
-
-**When the user does not mention references or acknowledgments, do NOT ask about them and do NOT include empty placeholder sections.** Simply omit them from the generated document.
+1. 确认脚本执行成功，.docx 文件已生成
+2. 告知用户文件位置
+3. 清理临时脚本文件
+4. **提醒用户**：
+   - 封面页需从官方模板复制填写
+   - 毕业论文的原创性声明和授权书需从官方模板复制
+   - 目录需在 Word 中插入（引用 → 目录 → 自动目录）
 
 ## Formatting Standards
 
@@ -103,10 +151,7 @@ The following sections should **NOT be automatically included**. Only generate t
 
 | Element | Chinese Font | English Font | Size |
 |---------|--------------|--------------|------|
-| Cover title | SimHei (黑体) | - | 45pt |
-| Cover fields | KaiTi GB2312 | - | 小二号 (18pt) |
-| Cover labels | SimHei | - | 小二号 (18pt) |
-| Abstract title | SimHei | Times New Roman | 三号 (16pt) |
+| Abstract title | SimHei (黑体) | Times New Roman | 三号 (16pt) |
 | Abstract content | SimSun (宋体) | Times New Roman | 小四号 (12pt) |
 | Body text | SimSun | Times New Roman | 小四号 (12pt) |
 | Heading 1 | SimHei | Times New Roman | 三号 (16pt) |
@@ -144,16 +189,17 @@ The following sections should **NOT be automatically included**. Only generate t
 5. References（可选，用户主动要求时才添加）
 
 **Graduation Thesis (`graduation`):**
-1. Originality declaration ⚠️ 需从官方模板复制
-2. Copyright authorization ⚠️ 需从官方模板复制
-3. Abstract (Chinese)
-4. Abstract (English)
-5. Table of Contents（占位，需在 Word 中插入）
-6. Main body (multiple chapters)
-7. Conclusion
-8. References（可选，用户提供内容时才添加）
-9. Acknowledgments（可选，用户主动要求时才添加）
-10. Appendices (if any)
+1. Cover page（不生成，用户手动复制）
+2. Originality declaration ⚠️ 需从官方模板复制
+3. Copyright authorization ⚠️ 需从官方模板复制
+4. Abstract (Chinese)
+5. Abstract (English)
+6. Table of Contents（占位，需在 Word 中插入）
+7. Main body (multiple chapters)
+8. Conclusion
+9. References（可选，用户提供内容时才添加）
+10. Acknowledgments（可选，用户主动要求时才添加）
+11. Appendices (if any)
 
 **Course Design (`course-design`):**
 1. Design task description
@@ -163,147 +209,52 @@ The following sections should **NOT be automatically included**. Only generate t
 5. Conclusion
 6. References（可选，用户主动要求时才添加）
 
-## Using the Python Script
+## Important Rules
 
-### Basic Usage
+### Cover Page
+封面页不自动生成。用户需自行从官方模板复制：
+- `resource/附件7：中南大学毕业论文（设计）材料册封面.docx`
 
-```python
-from scripts.csu_report_generator import CSUReportGenerator
+### Declaration & Authorization (Graduation Thesis Only)
+原创性声明和版权授权书不自动生成，需从官方模板复制：
+- `resource/附件6：中南大学毕业论文（设计）模版.doc`
 
-# Create generator
-generator = CSUReportGenerator()
+### Optional Sections
+以下部分仅在用户明确要求时才包含：
+- **参考文献（References）** — 不要自动生成占位内容
+- **致谢（Acknowledgments）** — 不要默认包含
 
-# Generate experiment report
-generator.generate(
-    report_type="experiment",
-    title="Python程序设计实验",
-    content={
-        "purpose": "掌握Python基本语法",
-        "principles": "面向对象编程原理",
-        "equipment": "计算机、Python 3.9",
-        "procedure": "1. 安装Python\n2. 编写程序\n3. 运行测试",
-        "results": "成功完成实验",
-        "analysis": "程序运行正常",
-        "conclusion": "掌握了Python基本语法"
-    },
-    output_file="实验报告.docx"
-)
-```
+### Charts and Figures
+- 仅当用户提供具体数据时才生成图表
+- 图表使用 matplotlib 生成，PNG 格式 300 DPI 嵌入 Word
+- 图表风格遵循 `references/matplotlib_styles.md` 中的学术风格配置
+- 图题格式：黑体五号居中，"图X  图题"
 
-### Advanced Usage with Custom Content
+### Tables
+- 表题在表格上方，黑体五号居中
+- 表格样式参考 `references/table_styles.md`
+- 学术表格推荐使用三线表或带斑纹的学术表格样式
 
-```python
-generator.generate(
-    report_type="graduation",
-    title="基于深度学习的图像识别系统设计与实现",
-    title_en="Design and Implementation of Image Recognition System Based on Deep Learning",
-    content={
-        "abstract_cn": "本文设计了一个基于深度学习的图像识别系统...",
-        "abstract_en": "This paper designs an image recognition system based on deep learning...",
-        "keywords_cn": "深度学习；图像识别；卷积神经网络",
-        "keywords_en": "Deep Learning; Image Recognition; CNN",
-        "chapters": [
-            {
-                "title": "绪论",
-                "sections": [
-                    {"title": "研究背景", "content": "..."},
-                    {"title": "研究意义", "content": "..."}
-                ]
-            },
-            {
-                "title": "相关技术",
-                "sections": [
-                    {"title": "深度学习概述", "content": "..."},
-                    {"title": "卷积神经网络", "content": "..."}
-                ]
-            }
-        ],
-        "references": [
-            "[1] 张三. 深度学习研究[J]. 计算机学报, 2024(1):1-10.",
-            "[2] Li W. Deep Learning[J]. Nature, 2015(521):436-444."
-        ]
-    },
-    output_file="毕业论文.docx"
-)
-```
-
-## Working with Existing Templates
-
-If the user has existing CSU templates (e.g., `附件6：中南大学毕业论文（设计）模版.doc`), use the docx skill's editing workflow:
-
-1. Convert .doc to .docx if needed:
-   ```bash
-   python scripts/office/soffice.py --headless --convert-to docx template.doc
-   ```
-
-2. Unpack the template:
-   ```bash
-   python scripts/office/unpack.py template.docx unpacked/
-   ```
-
-3. Edit the XML to fill in content
-
-4. Repack:
-   ```bash
-   python scripts/office/pack.py unpacked/ output.docx --original template.docx
-   ```
-
-## Declaration & Authorization (Graduation Thesis Only)
-
-**These pages are NOT auto-generated.** The script creates placeholder pages with red notes indicating where to find the official templates and what information to fill in.
-
-Users must manually:
-1. Open the official CSU template file
-2. Copy the corresponding page (originality declaration / copyright authorization)
-3. Fill in their personal information
-4. Replace the placeholder page in the generated document
-
-Official template locations:
-- **封面页**: `resource/附件7：中南大学毕业论文（设计）材料册封面.docx`（用户自行复制填写，不再自动生成）
-- **原创性声明 / 使用授权书**: `resource/附件6：中南大学毕业论文（设计）模版.doc`
-
-## Header and Footer Rules
+## Header and Footer
 
 - **Cover page**: No headers or footers
 - **Front matter** (abstract, TOC): Roman numerals (I, II, III...)
-- **Body text**: Arabic numerals (1, 2, 3...)
-- **Header**: Report title in SimHei 小五号, school logo on left, title on right
-
-## Common Pitfalls
-
-1. **Font installation**: Ensure SimHei, SimSun, and KaiTi fonts are installed
-2. **Encoding**: Use UTF-8 for all Chinese text
-3. **Line spacing**: Always set to 1.5x line spacing
-4. **Margins**: Follow the exact margin specifications
-5. **Page breaks**: Each chapter should start on a new page
-6. **References**: Use bracket notation [1], [2] with superscript
-7. **声明/授权书**: 毕业论文的原创性声明和版权授权书不要尝试程序生成，它们需要从官方模板手动复制
-8. **参考文献/致谢**: 不要默认包含这些部分，除非用户明确要求
+- **Body text**: Arabic numerals ("第X页 共Y页")
+- **Header**: Title in SimHei 小五号, aligned right
 
 ## Dependencies
 
 - Python 3.7+
 - python-docx: `pip install python-docx`
+- matplotlib: `pip install matplotlib`（需要图表时）
 - Fonts: SimHei, SimSun, KaiTi GB2312, Times New Roman
-
-## Troubleshooting
-
-**Issue: Fonts not displaying correctly**
-- Install required Chinese fonts
-- Check font names in the script match installed fonts
-
-**Issue: Page numbers not showing**
-- Ensure sections are properly configured
-- Check header/footer settings for each section
-
-**Issue: Table of Contents not generating**
-- 标题已使用 Word 内置标题样式（Heading 1/2/3），打开文档后可直接使用 Word 自动生成目录
-- 在目录占位区域，点击"引用 → 目录 → 自动目录"即可生成带页码的目录
-- 生成后请删除红色占位提示文字
-- 如需更新目录页码，右键目录选择"更新域"
 
 ## References
 
+- Formatting Guide: `references/formatting_guide.md`
+- python-docx API: `references/docx_api_reference.md`
+- Table Styles: `references/table_styles.md`
+- Matplotlib Styles: `references/matplotlib_styles.md`
+- Script Template: `templates/script_template.py`
 - CSU Template: `resource/附件6：中南大学毕业论文（设计）模版.doc`
 - CSU Cover: `resource/附件7：中南大学毕业论文（设计）材料册封面.docx`
-- Formatting Guide: `references/formatting_guide.md`
