@@ -64,6 +64,7 @@ cp templates/script_template.py /tmp/csu_report_<timestamp>.py
 - `add_body_text()` — 正文段落（小四宋体，首行缩进2字符，1.5倍行距）
 - `add_figure()` — 图表嵌入（PNG 300DPI，图题黑体五号居中）
 - `add_table_styled()` — 学术表格（表头浅灰底色+黑体，五号字）
+- `add_code_block()` — 代码块（等宽字体+语法高亮+行号，支持 500+ 种语言）
 - `add_page_numbering()` — 页眉页脚设置
 - `set_academic_matplotlib_style()` — matplotlib 学术风格
 - `main()` — 主流程骨架
@@ -322,6 +323,16 @@ def set_east_asian_font(run, font_name):
 - 图表样式使用 `set_academic_matplotlib_style()` 统一配置
 - 配色方案：`ACADEMIC_COLORS = ['#2E5E8E', '#E8594F', '#4DAF4A', '#984EA3', '#FF7F00']`
 
+### 代码块
+- 使用 `add_code_block()` 函数插入带语法高亮的代码块
+- 等宽字体 Courier New，五号 (10.5pt)，单倍行距
+- 浅灰色背景 `#F5F5F5`，四周细边框 `#CCCCCC`
+- 支持行号显示（默认开启）
+- 自动显示语言标签（右上角）
+- 语法高亮：关键字蓝色、字符串绿色、注释灰色、数字橙色
+- 指定语言可获得更准确的高亮：`language='python'`、`language='c'` 等
+- 代码块详细文档见 `references/code_styles.md`
+
 ---
 
 ## 深入参考（可选读取）
@@ -331,6 +342,7 @@ def set_east_asian_font(run, font_name):
 - `references/formatting_guide.md` — 完整 CSU 格式规范原文（含段落间距规范）
 - `references/docx_api_reference.md` — python-docx API 速查（表格合并、列表格式化、域代码等）
 - `references/table_styles.md` — 学术表格、三线表、简洁表格的完整代码模板
+- `references/code_styles.md` — 代码块样式参考（语法高亮、行号、完整代码模板）
 - `references/matplotlib_styles.md` — matplotlib 学术风格配置 + 各类图表（折线/柱状/散点/饼图/箱线/直方/热力/雷达/3D）完整示例代码
 - `examples/` — 各报告类型的完整示例脚本
 
@@ -339,4 +351,5 @@ def set_east_asian_font(run, font_name):
 - Python 3.7+
 - python-docx >= 0.8.11
 - matplotlib >= 3.5.0（需要图表时）
-- Fonts: SimHei, SimSun, KaiTi GB2312, Times New Roman
+- pygments >= 2.14.0（需要代码块时）
+- Fonts: SimHei, SimSun, KaiTi GB2312, Times New Roman, Courier New

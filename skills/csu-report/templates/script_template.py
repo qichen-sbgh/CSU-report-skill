@@ -27,6 +27,10 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml.ns import qn, nsdecls
 from docx.oxml import parse_xml, OxmlElement
 
+from pygments import lex
+from pygments.lexers import get_lexer_by_name, guess_lexer, TextLexer
+from pygments.token import Token
+
 
 # ============================================================
 # 字体/字号常量
@@ -42,6 +46,7 @@ FONTS = {
     'simsun': 'SimSun',           # 宋体
     'kaiti': 'KaiTi_GB2312',     # 楷体_GB2312
     'times': 'Times New Roman',   # Times New Roman
+    'mono': 'Courier New',        # 等宽字体（代码块用）
 }
 
 # 学术配色方案
@@ -199,6 +204,176 @@ def add_body_text(doc, text):
 
         run = p.add_run(content)
         set_run_font(run, cn_font=FONTS['simsun'], size=SIZES['小四'])
+
+
+# ============================================================
+# 代码块相关常量和函数
+# ============================================================
+
+# 语法高亮配色（适合白底）
+CODE_COLORS = {
+    Token.Keyword:          RGBColor(0x00, 0x00, 0xFF),  # 蓝色
+    Token.Keyword.Constant: RGBColor(0x00, 0x00, 0xFF),  # 蓝色
+    Token.Keyword.Namespace:RGBColor(0x00, 0x00, 0xFF),  # 蓝色
+    Token.Name.Builtin:     RGBColor(0x00, 0x80, 0xB0),  # 青蓝
+    Token.Name.Function:    RGBColor(0x7A, 0x3E, 0x00),  # 深棕（函数名）
+    Token.Name.Class:       RGBColor(0x7A, 0x3E, 0x00),  # 深棕（类名）
+    Token.Name.Decorator:   RGBColor(0xBB, 0x00, 0x66),  # 紫红
+    Token.Literal.String:   RGBColor(0x00, 0x80, 0x00),  # 绿色
+    Token.Comment:          RGBColor(0x80, 0x80, 0x80),  # 灰色
+    Token.Literal.Number:   RGBColor(0xFF, 0x66, 0x00),  # 橙色
+    Token.Operator:         RGBColor(0x00, 0x00, 0x00),  # 黑色
+    Token.Punctuation:      RGBColor(0x00, 0x00, 0x00),  # 黑色
+    Token.Name.Variable:    RGBColor(0x00, 0x00, 0x00),  # 黑色
+    Token.Name:             RGBColor(0x00, 0x00, 0x00),  # 黑色（默认标识符）
+}
+DEFAULT_CODE_COLOR = RGBColor(0x00, 0x00, 0x00)
+
+
+def _set_paragraph_shading(paragraph, color):
+    """设置段落背景色。color 如 'F5F5F5'。"""
+    pPr = paragraph._element.get_or_add_pPr()
+    existing = pPr.find(qn('w:shd'))
+    if existing is not None:
+        pPr.remove(existing)
+    shd = OxmlElement('w:shd')
+    shd.set(qn('w:fill'), color)
+    shd.set(qn('w:val'), 'clear')
+    pPr.append(shd)
+
+
+def _set_paragraph_border(paragraph, top=False, bottom=False, left=False, right=False,
+                          color='CCCCCC', sz='4'):
+    """设置段落边框。sz 单位为 1/8 pt，4 = 0.5pt。"""
+    pPr = paragraph._element.get_or_add_pPr()
+    existing = pPr.find(qn('w:pBdr'))
+    if existing is not None:
+        pPr.remove(existing)
+    pBdr = OxmlElement('w:pBdr')
+    border_attrs = {'sz': sz, 'val': 'single', 'color': color, 'space': '1'}
+    for edge_name, enabled in [('top', top), ('bottom', bottom), ('left', left), ('right', right)]:
+        if not enabled:
+            continue
+        element = OxmlElement(f'w:{edge_name}')
+        for key, val in border_attrs.items():
+            element.set(qn(f'w:{key}'), val)
+        pBdr.append(element)
+    pPr.append(pBdr)
+
+
+def _get_token_color(token_type):
+    """根据 Pygments token 类型返回 RGBColor。"""
+    # 向上查找父类型匹配
+    t = token_type
+    while t is not Token:
+        if t in CODE_COLORS:
+            return CODE_COLORS[t]
+        t = t.parent
+    return DEFAULT_CODE_COLOR
+
+
+def add_code_block(doc, code, language=None, show_line_numbers=True):
+    """添加带语法高亮的代码块。
+
+    Args:
+        doc: Document 对象
+        code: 代码文本（字符串）
+        language: 编程语言名称（如 'python', 'c', 'java', 'javascript'）。
+                  为 None 时自动检测（可能不准确）。
+        show_line_numbers: 是否显示行号，默认 True
+    """
+    if not code:
+        return
+
+    code = code.rstrip('\n')
+
+    # 选择 Lexer
+    if language:
+        try:
+            lexer = get_lexer_by_name(language)
+        except Exception:
+            lexer = TextLexer()
+    else:
+        try:
+            lexer = guess_lexer(code)
+        except Exception:
+            lexer = TextLexer()
+
+    # 语言标签（右上角小字）
+    lang_name = lexer.name
+    p_label = doc.add_paragraph()
+    p_label.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    p_label.paragraph_format.space_after = Pt(0)
+    p_label.paragraph_format.space_before = Pt(6)
+    p_label.paragraph_format.line_spacing = 1.0
+    run_label = p_label.add_run(lang_name)
+    set_run_font(run_label, cn_font=FONTS['simsun'], en_font=FONTS['times'], size=SIZES['小五'])
+    run_label.font.color.rgb = RGBColor(0x80, 0x80, 0x80)
+
+    # 用 Pygments 分词
+    tokens = list(lex(code, lexer))
+
+    # 按行组织 token
+    lines_tokens = []  # [[(text, color), ...], ...]
+    current_line = []
+    for tok_type, tok_text in tokens:
+        color = _get_token_color(tok_type)
+        # 按换行符拆分
+        parts = tok_text.split('\n')
+        for i, part in enumerate(parts):
+            if i > 0:
+                lines_tokens.append(current_line)
+                current_line = []
+            if part:
+                current_line.append((part, color))
+    lines_tokens.append(current_line)  # 最后一行
+
+    total_lines = len(lines_tokens)
+    line_num_width = len(str(total_lines))
+
+    # 生成代码行段落
+    for line_idx, line_tokens in enumerate(lines_tokens):
+        p = doc.add_paragraph()
+        p.paragraph_format.first_line_indent = Pt(0)
+        p.paragraph_format.left_indent = Pt(12)
+        p.paragraph_format.right_indent = Pt(12)
+        p.paragraph_format.line_spacing = 1.0
+        p.paragraph_format.space_before = Pt(0)
+        p.paragraph_format.space_after = Pt(0)
+
+        # 段落背景色
+        _set_paragraph_shading(p, 'F5F5F5')
+
+        # 段落边框：第一行上边框，最后一行下边框
+        is_first = (line_idx == 0)
+        is_last = (line_idx == total_lines - 1)
+        _set_paragraph_border(p, top=is_first, bottom=is_last, left=True, right=True,
+                              color='CCCCCC', sz='4')
+
+        # 行号
+        if show_line_numbers:
+            line_num = str(line_idx + 1).rjust(line_num_width)
+            run_num = p.add_run(line_num + '  ')
+            run_num.font.name = FONTS['mono']
+            run_num.font.size = Pt(SIZES['五号'])
+            run_num.font.color.rgb = RGBColor(0xAA, 0xAA, 0xAA)
+
+        # 代码内容（带颜色）
+        for text, color in line_tokens:
+            run = p.add_run(text)
+            run.font.name = FONTS['mono']
+            run.font.size = Pt(SIZES['五号'])
+            run.font.color.rgb = color
+            set_east_asian_font(run, FONTS['simsun'])
+
+        # 空行也要有内容，否则段落不显示背景
+        if not line_tokens:
+            run = p.add_run(' ')
+            run.font.name = FONTS['mono']
+            run.font.size = Pt(SIZES['五号'])
+
+    # 代码块后空行
+    doc.add_paragraph()
 
 
 def add_figure(doc, fig, caption=None, fig_num=1, width_cm=12):
@@ -635,6 +810,15 @@ def main():
     # ax.set_ylabel('Y')
     # ax.set_title('标题')
     # add_figure(doc, fig, caption='图表标题', fig_num=1)
+
+    # ----------------------------------------------------------
+    # 6.5 代码块（如有）
+    # ----------------------------------------------------------
+    # code = '''def hello():
+    #     print("Hello, World!")'''
+    # add_code_block(doc, code, language='python', show_line_numbers=True)
+    # language 可选: 'python', 'c', 'java', 'javascript', 'sql', 'bash' 等
+    # 不指定 language 时自动检测
 
     # ----------------------------------------------------------
     # 7. 参考文献（可选，用户要求时才添加）

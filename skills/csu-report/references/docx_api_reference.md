@@ -299,3 +299,75 @@ insert_field(fp, 'PAGE')                        # 阿拉伯数字页码
 | 小五 | xiaowu | 9pt |
 | 六号 | liuhao | 7.5pt |
 | 小六 | xiaoliu | 6.5pt |
+
+## 11. 代码块操作
+
+### 11.1 段落背景色
+
+```python
+from docx.oxml.ns import qn
+from docx.oxml import OxmlElement
+
+def set_paragraph_shading(paragraph, color):
+    """设置段落背景色。color 如 'F5F5F5'。"""
+    pPr = paragraph._element.get_or_add_pPr()
+    existing = pPr.find(qn('w:shd'))
+    if existing is not None:
+        pPr.remove(existing)
+    shd = OxmlElement('w:shd')
+    shd.set(qn('w:fill'), color)
+    shd.set(qn('w:val'), 'clear')
+    pPr.append(shd)
+
+# 使用
+p = doc.add_paragraph('代码行')
+set_paragraph_shading(p, 'F5F5F5')  # 浅灰背景
+```
+
+### 11.2 段落边框
+
+```python
+def set_paragraph_border(paragraph, top=False, bottom=False, left=False, right=False,
+                         color='CCCCCC', sz='4'):
+    """设置段落边框。sz 单位 1/8 pt，4 = 0.5pt。"""
+    pPr = paragraph._element.get_or_add_pPr()
+    existing = pPr.find(qn('w:pBdr'))
+    if existing is not None:
+        pPr.remove(existing)
+    pBdr = OxmlElement('w:pBdr')
+    attrs = {'sz': sz, 'val': 'single', 'color': color, 'space': '1'}
+    for edge, enabled in [('top', top), ('bottom', bottom), ('left', left), ('right', right)]:
+        if not enabled:
+            continue
+        el = OxmlElement(f'w:{edge}')
+        for k, v in attrs.items():
+            el.set(qn(f'w:{k}'), v)
+        pBdr.append(el)
+    pPr.append(pBdr)
+
+# 使用：仅上下边框
+set_paragraph_border(p, top=True, bottom=True, color='CCCCCC', sz='4')
+```
+
+### 11.3 Run 字体颜色
+
+```python
+from docx.shared import RGBColor
+
+run = p.add_run('蓝色文字')
+run.font.color.rgb = RGBColor(0x00, 0x00, 0xFF)  # 蓝色
+
+run2 = p.add_run('灰色文字')
+run2.font.color.rgb = RGBColor(0x80, 0x80, 0x80)  # 灰色
+```
+
+### 11.4 等宽字体设置
+
+```python
+# 代码块常用等宽字体
+run = p.add_run('code here')
+run.font.name = 'Courier New'           # 西文等宽字体
+run.font.size = Pt(10.5)                # 五号
+# 东亚字体仍需通过 XML 设置
+set_east_asian_font(run, 'SimSun')
+```
