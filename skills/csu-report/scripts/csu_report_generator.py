@@ -171,6 +171,9 @@ class CSUReportGenerator:
             rPr.insert(0, rFonts)
         rFonts.set(qn('w:eastAsia'), FONTS['simsun'])
 
+        # 添加页眉页脚（正文部分，阿拉伯数字页码）
+        self._add_page_numbering(section, is_front_matter=False)
+
     def _add_abstract_cn(self, abstract: str, keywords: str):
         """Add Chinese abstract section."""
         # Title
@@ -684,6 +687,139 @@ class CSUReportGenerator:
 
         # Add page break
         self.doc.add_page_break()
+
+    def _add_page_numbering(self, section, is_front_matter=False):
+        """为指定 section 添加页眉页脚。"""
+        from docx.oxml import OxmlElement
+
+        # 页脚
+        footer = section.footer
+        footer.is_linked_to_previous = False
+        p = footer.paragraphs[0] if footer.paragraphs else footer.add_paragraph()
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+
+        if is_front_matter:
+            # 罗马数字页码
+            self._insert_field(p, 'PAGE', '\\* ROMAN')
+        else:
+            # "第X页 共Y页"
+            run = p.add_run('第')
+            run.font.name = FONTS['simsun']
+            run.font.size = Pt(FONT_SIZES['xiaowu'])
+            self._insert_field(p, 'PAGE')
+            run2 = p.add_run('页 共')
+            run2.font.name = FONTS['simsun']
+            run2.font.size = Pt(FONT_SIZES['xiaowu'])
+            self._insert_field(p, 'NUMPAGES')
+            run3 = p.add_run('页')
+            run3.font.name = FONTS['simsun']
+            run3.font.size = Pt(FONT_SIZES['xiaowu'])
+
+        # 页眉
+        header = section.header
+        header.is_linked_to_previous = False
+        p = header.paragraphs[0] if header.paragraphs else header.add_paragraph()
+        p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        # 页眉内容：校徽校名靠左（占位），题目靠右
+        run_left = p.add_run('中南大学')
+        run_left.font.name = FONTS['simhei']
+        run_left.font.size = Pt(FONT_SIZES['xiaowu'])
+
+        # 用 tab stop 将题目推到右侧
+        p.paragraph_format.tab_stops.add_tab_stop(
+            section.page_width - section.left_margin - section.right_margin,
+            alignment=2  # RIGHT
+        )
+        run_tab = p.add_run()
+        run_tab.add_break()
+        # 这里用制表符分隔
+        p2 = header.add_paragraph()
+        p2.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+        run_title = p2.add_run(self.content.get('_header_title', ''))
+        run_title.font.name = FONTS['simhei']
+        run_title.font.size = Pt(FONT_SIZES['xiaowu'])
+
+    def _insert_field(self, paragraph, field_name, format_switch=''):
+        """在段落中插入 Word 域代码。"""
+        from docx.oxml import OxmlElement
+
+        # begin
+        fld_begin = OxmlElement('w:fldChar')
+        fld_begin.set(qn('w:fldCharType'), 'begin')
+        run1 = paragraph.add_run()
+        run1._element.append(fld_begin)
+
+        # instruction
+        instr = OxmlElement('w:instrText')
+        instr.set(qn('xml:space'), 'preserve')
+        instr.text = f' {field_name} {format_switch} '.strip() + ' '
+        run2 = paragraph.add_run()
+        run2._element.append(instr)
+
+        # separate
+        fld_sep = OxmlElement('w:fldChar')
+        fld_sep.set(qn('w:fldCharType'), 'separate')
+        run_sep = paragraph.add_run()
+        run_sep._element.append(fld_sep)
+
+        # placeholder text
+        run_placeholder = paragraph.add_run(' ')
+
+        # end
+        fld_end = OxmlElement('w:fldChar')
+        fld_end.set(qn('w:fldCharType'), 'end')
+        run3 = paragraph.add_run()
+        run3._element.append(fld_end)
+
+    def _add_table(self, table_data: list, caption: str = None, table_num: int = 1):
+        """添加表格及表题。
+
+        Args:
+            table_data: 二维列表，第一行为表头
+            caption: 表题文本
+            table_num: 表序号
+        """
+        # 表题在表格上方
+        if caption:
+            p_caption = self.doc.add_paragraph()
+            p_caption.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            run = p_caption.add_run(f'表{table_num}  {caption}')
+            run.font.name = FONTS['simhei']
+            run.font.size = Pt(FONT_SIZES['wuhao'])
+            rPr = run._element.get_or_add_rPr()
+            rFonts = rPr.find(qn('w:rFonts'))
+            if rFonts is None:
+                rFonts = parse_xml(f'<w:rFonts {nsdecls("w")}/>')
+                rPr.insert(0, rFonts)
+            rFonts.set(qn('w:eastAsia'), FONTS['simhei'])
+
+        rows = len(table_data)
+        cols = len(table_data[0]) if table_data else 0
+        table = self.doc.add_table(rows=rows, cols=cols)
+        table.style = 'Table Grid'
+
+        for i, row_data in enumerate(table_data):
+            for j, cell_text in enumerate(row_data):
+                cell = table.cell(i, j)
+                cell.text = ''
+                p = cell.paragraphs[0]
+                p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                run = p.add_run(str(cell_text))
+                # 中文用宋体，英文用 Times New Roman
+                run.font.name = FONTS['simsun']
+                run.font.size = Pt(FONT_SIZES['wuhao'])
+                # 设置东亚字体
+                rPr = run._element.get_or_add_rPr()
+                rFonts = rPr.find(qn('w:rFonts'))
+                if rFonts is None:
+                    rFonts = parse_xml(f'<w:rFonts {nsdecls("w")}/>')
+                    rPr.insert(0, rFonts)
+                rFonts.set(qn('w:eastAsia'), FONTS['simsun'])
+
+        # 表格后加空行
+        self.doc.add_paragraph()
+
+        return table
 
     def _add_copyright_authorization(self, student_info: Dict[str, str]):
         """Add a placeholder note for the copyright authorization."""

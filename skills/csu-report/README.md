@@ -65,17 +65,10 @@ from scripts.csu_report_generator import CSUReportGenerator
 
 generator = CSUReportGenerator()
 
-# Generate experiment report
+# Generate experiment report — no student_info needed
 generator.generate(
     report_type="experiment",
     title="Python程序设计实验",
-    student_info={
-        "name": "张三",
-        "student_id": "8208220101",
-        "major": "计算机科学与技术2201班",
-        "instructor": "李教授",
-        "school": "计算机学院"
-    },
     content={
         "purpose": "掌握Python基本语法",
         "principles": "面向对象编程原理",
@@ -199,16 +192,19 @@ If you have existing CSU templates, use the docx skill's editing workflow:
 ## File Structure
 
 ```
-csu-report/
-├── SKILL.md                      # Main skill documentation
-├── README.md                     # This file
-├── scripts/
-│   └── csu_report_generator.py   # Main Python script
-├── references/
-│   └── formatting_guide.md       # Detailed formatting guide
-└── resource/                     # CSU templates (if available)
-    ├── 附件6：中南大学毕业论文（设计）模版.doc
-    └── 附件7：中南大学毕业论文（设计）材料册封面.docx
+CSU-report-skill/
+├── resource/                             # CSU templates
+│   ├── 附件6：中南大学毕业论文（设计）模版.doc
+│   └── 附件7：中南大学毕业论文（设计）材料册封面.docx
+├── skills/
+│   └── csu-report/
+│       ├── SKILL.md                      # Main skill documentation
+│       ├── README.md                     # This file
+│       ├── scripts/
+│       │   └── csu_report_generator.py   # Main Python script
+│       └── references/
+│           └── formatting_guide.md       # Detailed formatting guide
+└── 使用说明.md                           # User guide
 ```
 
 ## Troubleshooting
