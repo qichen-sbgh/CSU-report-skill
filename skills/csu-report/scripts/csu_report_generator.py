@@ -15,10 +15,8 @@ from typing import Dict, List, Optional, Any
 from datetime import datetime
 
 from docx import Document
-from docx.shared import Pt, Cm, Inches, RGBColor
+from docx.shared import Pt, Cm, RGBColor
 from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_LINE_SPACING
-from docx.enum.style import WD_STYLE_TYPE
-from docx.enum.section import WD_ORIENT
 from docx.oxml.ns import qn, nsdecls
 from docx.oxml import parse_xml
 
@@ -61,7 +59,7 @@ FONT_SIZE_ALIASES = {
 # Chinese font names
 FONTS = {
     'simhei': 'SimHei',           # 黑体
-    'simSun': 'SimSun',           # 宋体
+    'simsun': 'SimSun',           # 宋体
     'kaiti': 'KaiTi_GB2312',     # 楷体_GB2312
     'kaiti_regular': 'KaiTi',    # 楷体
     'times': 'Times New Roman',   # Times New Roman
@@ -97,6 +95,19 @@ class CSUReportGenerator:
         Returns:
             Path to the generated file
         """
+        # Validate report type
+        valid_types = ('experiment', 'course', 'practice', 'graduation', 'course-design', 'custom')
+        if report_type not in valid_types:
+            raise ValueError(f"Unsupported report type: {report_type}. Must be one of: {valid_types}")
+
+        # Validate title
+        if not title or not title.strip():
+            raise ValueError("Title cannot be empty")
+
+        # Validate content
+        if not isinstance(content, dict):
+            raise ValueError("Content must be a dictionary")
+
         self.report_type = report_type
         self.student_info = student_info or {}
         self.content = content
@@ -124,8 +135,6 @@ class CSUReportGenerator:
             self._generate_course_design(title, student_info, content, date)
         elif report_type == 'custom':
             self._generate_custom_report(title, title_en, student_info, content, date)
-        else:
-            raise ValueError(f"Unsupported report type: {report_type}")
 
         # Save document
         output_path = os.path.abspath(output_file)
@@ -150,7 +159,7 @@ class CSUReportGenerator:
 
         # Setup default paragraph style
         style = self.doc.styles['Normal']
-        style.font.name = FONTS['simSun']
+        style.font.name = FONTS['simsun']
         style.font.size = Pt(FONT_SIZES['xiaosi'])
         style.paragraph_format.line_spacing = 1.5
 
@@ -160,66 +169,7 @@ class CSUReportGenerator:
         if rFonts is None:
             rFonts = parse_xml(f'<w:rFonts {nsdecls("w")}/>')
             rPr.insert(0, rFonts)
-        rFonts.set(qn('w:eastAsia'), FONTS['simSun'])
-
-    def _add_cover_page(self, title: str, student_info: Dict[str, str],
-                        date: str, title_en: Optional[str] = None,
-                        subtitle: Optional[str] = None):
-        """Add a placeholder note for the cover page, prompting user to copy from official template."""
-        # Title
-        p_title = self.doc.add_paragraph()
-        p_title.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        p_title.paragraph_format.space_before = Pt(24)
-        p_title.paragraph_format.space_after = Pt(12)
-        run_title = p_title.add_run("【请从官方模板复制封面页】")
-        run_title.font.name = FONTS['simhei']
-        run_title.font.size = Pt(FONT_SIZES['sanhao'])
-        run_title.bold = True
-
-        # Instructions
-        p_inst = self.doc.add_paragraph()
-        p_inst.paragraph_format.line_spacing = 1.5
-        run_inst = p_inst.add_run("请使用中南大学官方模板中的封面页，将以下信息填入：")
-        run_inst.font.name = FONTS['simSun']
-        run_inst.font.size = Pt(FONT_SIZES['xiaosi'])
-
-        # Student information fields
-        self.doc.add_paragraph()
-        fields = [
-            ("题    目", title),
-            ("学    生", student_info.get('name', '')),
-            ("学    号", student_info.get('student_id', '')),
-            ("专业班级", student_info.get('major', '')),
-            ("指导教师", student_info.get('instructor', '')),
-            ("学    院", student_info.get('school', ''))
-        ]
-
-        for label, value in fields:
-            p = self.doc.add_paragraph()
-            p.paragraph_format.line_spacing = 1.5
-            run = p.add_run(f"{label}：{value}")
-            run.font.name = FONTS['simSun']
-            run.font.size = Pt(FONT_SIZES['xiaosi'])
-
-        # Template location
-        self.doc.add_paragraph()
-        p_template = self.doc.add_paragraph()
-        p_template.paragraph_format.line_spacing = 1.5
-        run_template = p_template.add_run("官方模板位置：resource/附件7：中南大学毕业论文（设计）材料册封面.docx")
-        run_template.font.name = FONTS['simSun']
-        run_template.font.size = Pt(FONT_SIZES['xiaosi'])
-        run_template.bold = True
-
-        # Note in red
-        p_note = self.doc.add_paragraph()
-        p_note.paragraph_format.line_spacing = 1.5
-        run_note = p_note.add_run("（请删除本页内容，替换为官方模板封面页）")
-        run_note.font.name = FONTS['simSun']
-        run_note.font.size = Pt(FONT_SIZES['xiaosi'])
-        run_note.font.color.rgb = RGBColor(255, 0, 0)
-
-        # Add page break after cover
-        self.doc.add_page_break()
+        rFonts.set(qn('w:eastAsia'), FONTS['simsun'])
 
     def _add_abstract_cn(self, abstract: str, keywords: str):
         """Add Chinese abstract section."""
@@ -238,19 +188,19 @@ class CSUReportGenerator:
         p_content.paragraph_format.first_line_indent = Pt(24)  # 2 characters indent
         p_content.paragraph_format.line_spacing = 1.5
         run_content = p_content.add_run(abstract)
-        run_content.font.name = FONTS['simSun']
+        run_content.font.name = FONTS['simsun']
         run_content.font.size = Pt(FONT_SIZES['xiaosi'])
 
         # Keywords
         p_keywords = self.doc.add_paragraph()
         p_keywords.paragraph_format.space_before = Pt(12)
         run_label = p_keywords.add_run("关键词：")
-        run_label.font.name = FONTS['simSun']
+        run_label.font.name = FONTS['simsun']
         run_label.font.size = Pt(FONT_SIZES['xiaosi'])
         run_label.bold = True
 
         run_keywords = p_keywords.add_run(keywords)
-        run_keywords.font.name = FONTS['simSun']
+        run_keywords.font.name = FONTS['simsun']
         run_keywords.font.size = Pt(FONT_SIZES['xiaosi'])
 
         # Add page break
@@ -319,7 +269,7 @@ class CSUReportGenerator:
         p_inst.alignment = WD_ALIGN_PARAGRAPH.CENTER
         p_inst.paragraph_format.space_before = Pt(24)
         run_inst = p_inst.add_run("（请在 Word 中插入目录：引用 → 目录 → 自动目录）")
-        run_inst.font.name = FONTS['simSun']
+        run_inst.font.name = FONTS['simsun']
         run_inst.font.size = Pt(FONT_SIZES['xiaosi'])
         run_inst.font.color.rgb = RGBColor(255, 0, 0)
 
@@ -328,7 +278,7 @@ class CSUReportGenerator:
         p_note.alignment = WD_ALIGN_PARAGRAPH.CENTER
         p_note.paragraph_format.space_before = Pt(12)
         run_note = p_note.add_run("插入后请删除本占位文字，然后更新域以显示页码")
-        run_note.font.name = FONTS['simSun']
+        run_note.font.name = FONTS['simsun']
         run_note.font.size = Pt(FONT_SIZES['xiaosi'])
         run_note.font.color.rgb = RGBColor(255, 0, 0)
 
@@ -439,11 +389,28 @@ class CSUReportGenerator:
             p.paragraph_format.line_spacing = 1.5
 
             run = p.add_run(content)
-            run.font.name = FONTS['simSun']
+            run.font.name = FONTS['simsun']
             run.font.size = Pt(FONT_SIZES['xiaosi'])
             last_p = p
 
         return last_p
+
+    def _add_chapters(self, chapters: list):
+        """Add chapters with sections and subsections."""
+        for chapter in chapters:
+            self._add_heading(chapter['title'], level=1)
+            if 'sections' not in chapter:
+                continue
+            for section in chapter['sections']:
+                self._add_heading(section['title'], level=2)
+                if 'content' in section:
+                    self._add_body_text(section['content'])
+                if 'subsections' not in section:
+                    continue
+                for subsection in section['subsections']:
+                    self._add_heading(subsection['title'], level=3)
+                    if 'content' in subsection:
+                        self._add_body_text(subsection['content'])
 
     def _add_references(self, references: List[str]):
         """Add references section."""
@@ -453,6 +420,10 @@ class CSUReportGenerator:
         for i, ref in enumerate(references, 1):
             p = self.doc.add_paragraph()
             p.paragraph_format.line_spacing = 1.5
+
+            # If reference text doesn't start with [number], auto-add numbering
+            if not re.match(r'^\[\d+\]', ref.strip()):
+                ref = f'[{i}] {ref}'
 
             # Format: [1] Author. Title[J]. Journal, Year(Volume):Pages.
             run = p.add_run(ref)
@@ -526,20 +497,7 @@ class CSUReportGenerator:
 
         # Add chapters
         if 'chapters' in content:
-            for chapter in content['chapters']:
-                self._add_heading(chapter['title'], level=1)
-
-                if 'sections' in chapter:
-                    for section in chapter['sections']:
-                        self._add_heading(section['title'], level=2)
-                        if 'content' in section:
-                            self._add_body_text(section['content'])
-
-                        if 'subsections' in section:
-                            for subsection in section['subsections']:
-                                self._add_heading(subsection['title'], level=3)
-                                if 'content' in subsection:
-                                    self._add_body_text(subsection['content'])
+            self._add_chapters(content['chapters'])
 
         # Add references
         if 'references' in content and content['references']:
@@ -599,20 +557,7 @@ class CSUReportGenerator:
 
         # Add chapters
         if 'chapters' in content:
-            for chapter in content['chapters']:
-                self._add_heading(chapter['title'], level=1)
-
-                if 'sections' in chapter:
-                    for section in chapter['sections']:
-                        self._add_heading(section['title'], level=2)
-                        if 'content' in section:
-                            self._add_body_text(section['content'])
-
-                        if 'subsections' in section:
-                            for subsection in section['subsections']:
-                                self._add_heading(subsection['title'], level=3)
-                                if 'content' in subsection:
-                                    self._add_body_text(subsection['content'])
+            self._add_chapters(content['chapters'])
 
         # Add conclusion
         if 'conclusion' in content:
@@ -675,18 +620,9 @@ class CSUReportGenerator:
         if 'sections' in content and content['sections']:
             self._add_toc_placeholder()
 
-        # Add sections based on content
+        # Add sections based on content (treating sections as chapters for consistency)
         if 'sections' in content:
-            for i, section in enumerate(content['sections'], 1):
-                self._add_heading(section['title'], level=1)
-                if 'content' in section:
-                    self._add_body_text(section['content'])
-
-                if 'subsections' in section:
-                    for j, subsection in enumerate(section['subsections'], 1):
-                        self._add_heading(subsection['title'], level=2)
-                        if 'content' in subsection:
-                            self._add_body_text(subsection['content'])
+            self._add_chapters(content['sections'])
 
         # Add references if provided
         if 'references' in content and content['references']:
@@ -712,7 +648,7 @@ class CSUReportGenerator:
         p_inst = self.doc.add_paragraph()
         p_inst.paragraph_format.line_spacing = 1.5
         run_inst = p_inst.add_run("请使用中南大学官方模板中的原创性声明页，填入以下信息后签名：")
-        run_inst.font.name = FONTS['simSun']
+        run_inst.font.name = FONTS['simsun']
         run_inst.font.size = Pt(FONT_SIZES['xiaosi'])
 
         # Signature info
@@ -720,13 +656,13 @@ class CSUReportGenerator:
         p_sig1 = self.doc.add_paragraph()
         p_sig1.paragraph_format.line_spacing = 1.5
         run_sig1 = p_sig1.add_run("学位论文作者签名：____________")
-        run_sig1.font.name = FONTS['simSun']
+        run_sig1.font.name = FONTS['simsun']
         run_sig1.font.size = Pt(FONT_SIZES['xiaosi'])
 
         p_sig2 = self.doc.add_paragraph()
         p_sig2.paragraph_format.line_spacing = 1.5
         run_sig2 = p_sig2.add_run("日期：____年____月____日")
-        run_sig2.font.name = FONTS['simSun']
+        run_sig2.font.name = FONTS['simsun']
         run_sig2.font.size = Pt(FONT_SIZES['xiaosi'])
 
         # Template location
@@ -734,7 +670,7 @@ class CSUReportGenerator:
         p_template = self.doc.add_paragraph()
         p_template.paragraph_format.line_spacing = 1.5
         run_template = p_template.add_run("官方模板位置：resource/附件6：中南大学毕业论文（设计）模版.doc")
-        run_template.font.name = FONTS['simSun']
+        run_template.font.name = FONTS['simsun']
         run_template.font.size = Pt(FONT_SIZES['xiaosi'])
         run_template.bold = True
 
@@ -742,7 +678,7 @@ class CSUReportGenerator:
         p_note = self.doc.add_paragraph()
         p_note.paragraph_format.line_spacing = 1.5
         run_note = p_note.add_run("（请删除本页内容，替换为官方模板中的原创性声明页）")
-        run_note.font.name = FONTS['simSun']
+        run_note.font.name = FONTS['simsun']
         run_note.font.size = Pt(FONT_SIZES['xiaosi'])
         run_note.font.color.rgb = RGBColor(255, 0, 0)
 
@@ -765,7 +701,7 @@ class CSUReportGenerator:
         p_inst = self.doc.add_paragraph()
         p_inst.paragraph_format.line_spacing = 1.5
         run_inst = p_inst.add_run("请使用中南大学官方模板中的版权使用授权书页，填入以下信息后签名：")
-        run_inst.font.name = FONTS['simSun']
+        run_inst.font.name = FONTS['simsun']
         run_inst.font.size = Pt(FONT_SIZES['xiaosi'])
 
         # Signature info
@@ -773,26 +709,26 @@ class CSUReportGenerator:
         p_sig1 = self.doc.add_paragraph()
         p_sig1.paragraph_format.line_spacing = 1.5
         run_sig1 = p_sig1.add_run("学位论文作者签名：____________")
-        run_sig1.font.name = FONTS['simSun']
+        run_sig1.font.name = FONTS['simsun']
         run_sig1.font.size = Pt(FONT_SIZES['xiaosi'])
 
         p_sig2 = self.doc.add_paragraph()
         p_sig2.paragraph_format.line_spacing = 1.5
         run_sig2 = p_sig2.add_run("指导教师签名：____________")
-        run_sig2.font.name = FONTS['simSun']
+        run_sig2.font.name = FONTS['simsun']
         run_sig2.font.size = Pt(FONT_SIZES['xiaosi'])
 
         p_sig3 = self.doc.add_paragraph()
         p_sig3.paragraph_format.line_spacing = 1.5
         run_sig3 = p_sig3.add_run("日期：____年____月____日")
-        run_sig3.font.name = FONTS['simSun']
+        run_sig3.font.name = FONTS['simsun']
         run_sig3.font.size = Pt(FONT_SIZES['xiaosi'])
 
         # Authorization type
         p_type = self.doc.add_paragraph()
         p_type.paragraph_format.line_spacing = 1.5
         run_type = p_type.add_run("公开/延缓公开：（请在相应选项打√）")
-        run_type.font.name = FONTS['simSun']
+        run_type.font.name = FONTS['simsun']
         run_type.font.size = Pt(FONT_SIZES['xiaosi'])
 
         # Template location
@@ -800,7 +736,7 @@ class CSUReportGenerator:
         p_template = self.doc.add_paragraph()
         p_template.paragraph_format.line_spacing = 1.5
         run_template = p_template.add_run("官方模板位置：resource/附件6：中南大学毕业论文（设计）模版.doc")
-        run_template.font.name = FONTS['simSun']
+        run_template.font.name = FONTS['simsun']
         run_template.font.size = Pt(FONT_SIZES['xiaosi'])
         run_template.bold = True
 
@@ -808,7 +744,7 @@ class CSUReportGenerator:
         p_note = self.doc.add_paragraph()
         p_note.paragraph_format.line_spacing = 1.5
         run_note = p_note.add_run("（请删除本页内容，替换为官方模板中的版权使用授权书页）")
-        run_note.font.name = FONTS['simSun']
+        run_note.font.name = FONTS['simsun']
         run_note.font.size = Pt(FONT_SIZES['xiaosi'])
         run_note.font.color.rgb = RGBColor(255, 0, 0)
 

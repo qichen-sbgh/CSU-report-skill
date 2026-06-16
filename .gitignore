@@ -1,0 +1,25 @@
+# .gitignore
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+.eggs/
+*.egg
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Generated sample files (optional)
+# 实践报告_示例.docx
+# 实验报告_示例.docx
+# 毕业论文_示例.docx
+# 课程报告_示例.docx
