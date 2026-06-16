@@ -3,13 +3,15 @@
 """
 CSU 报告脚本模板
 
-本模板包含常用的排版辅助函数和主流程骨架。
-LLM 生成脚本时可基于此模板进行填充。
+本模板包含所有排版辅助函数和格式常量。
+生成脚本时，复制本模板，然后只修改 main() 函数中的内容。
 
 使用方式：
-1. 复制本模板
-2. 在 main() 中填充具体内容
-3. 运行脚本生成 .docx 文件
+1. cp templates/script_template.py /tmp/csu_report_xxx.py
+2. 只修改 main() 函数（取消注释、填充内容）
+3. python /tmp/csu_report_xxx.py
+
+重要：不要修改或重写辅助函数，它们已严格遵循 CSU 格式规范。
 """
 
 import io
@@ -46,7 +48,7 @@ ACADEMIC_COLORS = ['#2E5E8E', '#E8594F', '#4DAF4A', '#984EA3', '#FF7F00']
 
 
 # ============================================================
-# 辅助函数
+# 辅助函数（已遵循 CSU 规范，不要修改）
 # ============================================================
 
 def set_east_asian_font(run, font_name):
@@ -207,6 +209,87 @@ def add_table_styled(doc, data, caption=None, table_num=1):
     return table
 
 
+def add_abstract_cn(doc, abstract, keywords):
+    """添加中文摘要。"""
+    p_title = doc.add_paragraph()
+    p_title.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p_title.paragraph_format.space_before = Pt(12)
+    p_title.paragraph_format.space_after = Pt(12)
+    run_title = p_title.add_run('摘  要')
+    set_run_font(run_title, cn_font=FONTS['simhei'], size=SIZES['三号'], bold=True)
+
+    add_body_text(doc, abstract)
+
+    p_kw = doc.add_paragraph()
+    p_kw.paragraph_format.space_before = Pt(12)
+    r1 = p_kw.add_run('关键词：')
+    set_run_font(r1, cn_font=FONTS['simsun'], size=SIZES['小四'], bold=True)
+    r2 = p_kw.add_run(keywords)
+    set_run_font(r2, cn_font=FONTS['simsun'], size=SIZES['小四'])
+
+    doc.add_page_break()
+
+
+def add_abstract_en(doc, abstract, keywords, title_en=None):
+    """添加英文摘要。"""
+    if title_en:
+        p_title = doc.add_paragraph()
+        p_title.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p_title.paragraph_format.space_before = Pt(12)
+        p_title.paragraph_format.space_after = Pt(12)
+        run_title = p_title.add_run(title_en)
+        run_title.font.name = FONTS['times']
+        run_title.font.size = Pt(SIZES['小三'])
+        run_title.bold = True
+
+    p_abs = doc.add_paragraph()
+    p_abs.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p_abs.paragraph_format.space_before = Pt(12)
+    p_abs.paragraph_format.space_after = Pt(12)
+    run_abs = p_abs.add_run('ABSTRACT')
+    run_abs.font.name = FONTS['times']
+    run_abs.font.size = Pt(SIZES['三号'])
+    run_abs.bold = True
+
+    p = doc.add_paragraph()
+    p.paragraph_format.first_line_indent = Pt(48)
+    p.paragraph_format.line_spacing = 1.5
+    run = p.add_run(abstract)
+    run.font.name = FONTS['times']
+    run.font.size = Pt(SIZES['小四'])
+
+    p_kw = doc.add_paragraph()
+    p_kw.paragraph_format.space_before = Pt(12)
+    r1 = p_kw.add_run('Key words: ')
+    r1.font.name = FONTS['times']
+    r1.font.size = Pt(SIZES['小四'])
+    r1.bold = True
+    r2 = p_kw.add_run(keywords)
+    r2.font.name = FONTS['times']
+    r2.font.size = Pt(SIZES['小四'])
+
+    doc.add_page_break()
+
+
+def add_toc_placeholder(doc):
+    """添加目录占位（红色提示文字）。"""
+    p_title = doc.add_paragraph()
+    p_title.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p_title.paragraph_format.space_before = Pt(12)
+    p_title.paragraph_format.space_after = Pt(12)
+    run_title = p_title.add_run('目  录')
+    set_run_font(run_title, cn_font=FONTS['simhei'], size=SIZES['三号'], bold=True)
+
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p.paragraph_format.space_before = Pt(24)
+    run = p.add_run('（请在 Word 中插入目录：引用 → 目录 → 自动目录）')
+    set_run_font(run, cn_font=FONTS['simsun'], size=SIZES['小四'])
+    run.font.color.rgb = RGBColor(255, 0, 0)
+
+    doc.add_page_break()
+
+
 def add_page_numbering(section, header_title='', is_front_matter=False):
     """为 section 添加页眉页脚。
 
@@ -301,11 +384,11 @@ def set_academic_matplotlib_style():
 
 
 # ============================================================
-# 主流程骨架
+# 主流程骨架（只修改这个函数的内容）
 # ============================================================
 
 def main():
-    """主流程。LLM 按需填充以下各部分。"""
+    """主流程。取消注释并填充具体内容。"""
     set_academic_matplotlib_style()
     doc = Document()
 

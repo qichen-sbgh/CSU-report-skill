@@ -7,7 +7,11 @@ description: "Use this skill whenever the user wants to create, generate, or for
 
 ## Overview
 
-This skill generates Word documents (.docx) that comply with Central South University (中南大学) academic formatting standards. **The core approach is: LLM generates a complete Python script, then executes it to produce the .docx file.**
+This skill generates Word documents (.docx) that comply with Central South University (中南大学) academic formatting standards.
+
+**核心方法：复制模板脚本 → 填充内容 → 执行生成 .docx**
+
+模板 `templates/script_template.py` 已包含所有排版辅助函数和格式常量，你只需要修改 `main()` 函数填充具体内容。
 
 ## Supported Report Types
 
@@ -20,241 +24,307 @@ This skill generates Word documents (.docx) that comply with Central South Unive
 | `course-design` | 课程设计 | Course design projects |
 | `custom` | 自定义 | Custom report with user-specified sections |
 
+---
+
 ## Workflow
 
 ### Step 1: Gather Information
 
 Collect the following from the user:
 
-**Required for all reports:**
+**Required:**
 - Report type (experiment/course/practice/graduation/course-design/custom)
 - Title (Chinese and/or English)
 - Submission date
-
-**Content information:**
-- Abstract (Chinese and English, if applicable)
 - Main body content or outline
-- References（仅当用户主动提供时包含，不要自动生成占位内容）
-- Acknowledgments（仅当用户主动要求时包含）
-- Tables and figures（仅当用户提供数据时生成）
 
-**注意：** 不需要收集学生个人信息（姓名、学号、专业班级、指导教师、学院），封面页不自动生成，用户会自行从官方模板复制。
+**Optional (only when user provides/requests):**
+- Abstract (Chinese and English)
+- References — 不要自动生成占位内容
+- Acknowledgments — 不要默认包含
+- Tables — 仅当用户提供数据时生成
+- Figures/Charts — 仅当用户提供数据时生成
 
-### Step 2: Select Reference Materials
+**不需要收集：** 学生个人信息（姓名、学号、专业班级、指导教师、学院），封面页不自动生成。
 
-根据报告类型，读取以下参考资料：
+### Step 2: Copy Template Script
 
-**格式规范（所有报告通用）：**
-- `references/formatting_guide.md` — CSU 格式规范（页面设置、字体、页眉页脚等）
+**必须以模板为起点，不要从零编写脚本。**
 
-**API 速查（生成脚本时参考）：**
-- `references/docx_api_reference.md` — python-docx API 速查
+```bash
+cp templates/script_template.py /tmp/csu_report_<timestamp>.py
+```
 
-**样式参考（需要表格或图表时参考）：**
-- `references/table_styles.md` — 表格样式参考（学术表格、三线表、简洁表格）
-- `references/matplotlib_styles.md` — matplotlib 学术风格配置（图表类型、配色、嵌入 Word）
+模板已包含：
+- 所有必要的 import 语句
+- 字号常量 `SIZES` 和字体常量 `FONTS`
+- `set_east_asian_font()` — 东亚字体设置（必须使用，否则中文显示异常）
+- `set_run_font()` — 统一字体设置
+- `add_heading_styled()` — CSU 规范标题（一级三号黑体居中，二级小四黑体，三级小四楷体）
+- `add_body_text()` — 正文段落（小四宋体，首行缩进2字符，1.5倍行距）
+- `add_figure()` — 图表嵌入（PNG 300DPI，图题黑体五号居中）
+- `add_table_styled()` — 学术表格（表头浅灰底色+黑体，五号字）
+- `add_page_numbering()` — 页眉页脚设置
+- `set_academic_matplotlib_style()` — matplotlib 学术风格
+- `main()` — 主流程骨架
 
-**示例脚本（对应类型的完整示例）：**
-- `examples/basic_experiment_report.py` — 实验报告示例
-- `examples/course_report_with_charts.py` — 带图表的课程报告示例
-- `examples/graduation_thesis.py` — 毕业论文示例
-- `examples/practice_report.py` — 实践报告示例
+### Step 3: Fill in Script Content
 
-**脚本模板：**
-- `templates/script_template.py` — 脚本骨架（辅助函数和主流程框架）
+**只修改 `main()` 函数中的内容部分，不要重写辅助函数。**
 
-### Step 3: Generate Python Script
+在 `main()` 中按顺序填充以下内容：
 
-基于参考资料和用户需求，生成一个完整的、可直接执行的 Python 脚本。
-
-**脚本生成规则：**
-
-1. **自包含**：脚本必须包含所有必要的导入语句和辅助函数，不依赖外部模块（除 python-docx 和 matplotlib）
-2. **可直接执行**：`python script.py` 即可运行，无需额外参数
-3. **遵循 CSU 规范**：字体、字号、间距、页眉页脚等严格遵循 `formatting_guide.md` 中的规范
-4. **封面页不生成**：封面页由用户手动从官方模板复制，脚本中可添加红色占位提示
-5. **东亚字体设置**：必须使用 XML 操作设置 `w:rFonts` 的 `w:eastAsia` 属性
-6. **UTF-8 编码**：脚本文件使用 UTF-8 编码
-
-**脚本结构要求：**
+#### 3.1 页面设置（模板已包含，不要修改）
 
 ```python
-#!/usr/bin/env python
-# -*- coding: utf-8 -*-
-"""脚本说明"""
+section = doc.sections[0]
+section.page_width = Cm(21.0)    # A4
+section.page_height = Cm(29.7)
+section.top_margin = Cm(2.5)
+section.bottom_margin = Cm(2.5)
+section.left_margin = Cm(3.0)
+section.right_margin = Cm(2.0)
+```
 
-# 1. 导入
-from docx import Document
-# ...
+#### 3.2 封面页（不生成，可添加红色占位提示）
 
-# 2. 常量定义（字号、字体）
-SIZES = {'三号': 16, '小四': 12, '五号': 10.5, ...}
-FONTS = {'simhei': 'SimHei', 'simsun': 'SimSun', ...}
+```python
+p = doc.add_paragraph()
+p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+p.paragraph_format.space_before = Pt(120)
+run = p.add_run('【封面页请从官方模板复制】')
+run.font.color.rgb = RGBColor(255, 0, 0)
+doc.add_page_break()
+```
 
-# 3. 辅助函数（set_east_asian_font, add_heading_styled, add_body_text, ...）
+#### 3.3 按报告类型填充章节（见下方"章节结构"一节）
 
-# 4. main() 主流程
-def main():
-    doc = Document()
-    # 页面设置
-    # 封面占位（可选）
-    # 摘要（可选）
-    # 目录占位（可选）
-    # 正文章节
-    # 表格/图表（如有数据）
-    # 参考文献（可选）
-    # 致谢（可选）
-    doc.save('output.docx')
+#### 3.4 修改输出文件名
 
-if __name__ == '__main__':
-    main()
+```python
+output_path = '你的文件名.docx'  # ← 改为合适的中文文件名
+doc.save(output_path)
 ```
 
 ### Step 4: Save and Execute Script
 
-1. 将生成的脚本保存到临时位置
-2. 使用执行器运行脚本：
-
 ```bash
-python scripts/run_report.py /path/to/generated_script.py [output_dir]
+python scripts/run_report.py /tmp/csu_report_<timestamp>.py
 ```
-
-执行器功能：
-- 超时保护（60秒）
-- 捕获 stdout/stderr
-- 自动识别新生成的 .docx 文件
-- UTF-8 编码处理
 
 ### Step 5: Deliver Result
 
-1. 确认脚本执行成功，.docx 文件已生成
+1. 确认 .docx 文件已生成
 2. 告知用户文件位置
-3. 清理临时脚本文件
-4. **提醒用户**：
-   - 封面页需从官方模板复制填写
-   - 毕业论文的原创性声明和授权书需从官方模板复制
+3. 清理临时脚本
+4. 提醒用户：
+   - 封面页需从 `resource/附件7` 复制填写
+   - 毕业论文的原创性声明/授权书需从 `resource/附件6` 复制
    - 目录需在 Word 中插入（引用 → 目录 → 自动目录）
 
-## Formatting Standards
+---
 
-### Page Setup
+## CSU 格式规范（必须严格遵循）
 
-| Setting | Value |
-|---------|-------|
-| Top margin | 2.5 cm |
-| Bottom margin | 2.5 cm |
-| Left margin | 3.0 cm |
-| Right margin | 2.0 cm |
-| Line spacing | 1.5x |
+### 页面设置
 
-### Font Specifications
+| 设置 | 值 |
+|------|-----|
+| 上边距 | 2.5 cm |
+| 下边距 | 2.5 cm |
+| 左边距 | 3.0 cm |
+| 右边距 | 2.0 cm |
+| 行距 | 1.5 倍 |
+| 纸张 | A4 (210×297mm) |
 
-| Element | Chinese Font | English Font | Size |
-|---------|--------------|--------------|------|
-| Abstract title | SimHei (黑体) | Times New Roman | 三号 (16pt) |
-| Abstract content | SimSun (宋体) | Times New Roman | 小四号 (12pt) |
-| Body text | SimSun | Times New Roman | 小四号 (12pt) |
-| Heading 1 | SimHei | Times New Roman | 三号 (16pt) |
-| Heading 2 | SimHei | Times New Roman | 小四号 (12pt) |
-| Heading 3 | KaiTi GB2312 | Times New Roman | 小四号 (12pt) |
-| References | KaiTi GB2312 | Times New Roman | 五号 (10.5pt) |
-| Table/Figure titles | SimHei | Times New Roman | 五号 (10.5pt) |
+### 字号对照表
 
-### Section Structure by Report Type
+| 中文名 | pt值 | python-docx Pt() |
+|--------|------|------------------|
+| 三号 | 16pt | `Pt(16)` |
+| 小三 | 15pt | `Pt(15)` |
+| 四号 | 14pt | `Pt(14)` |
+| 小四 | 12pt | `Pt(12)` |
+| 五号 | 10.5pt | `Pt(10.5)` |
+| 小五 | 9pt | `Pt(9)` |
 
-**Experiment Report (`experiment`):**
-1. Experiment purpose
-2. Experiment principles
-3. Experiment equipment/materials
-4. Experiment procedure
-5. Experiment results
-6. Data analysis
-7. Conclusion
-8. References（可选，用户主动要求时才添加）
+### 字体规范
 
-**Course Report (`course`):**
-1. Abstract (Chinese)
-2. Abstract (English)
-3. Table of Contents（占位，需在 Word 中插入）
-4. Main body (multiple chapters)
-5. Conclusion
-6. References（可选，用户提供内容时才添加）
-7. Acknowledgments（可选，用户主动要求时才添加）
+| 元素 | 中文字体 | 英文字体 | 字号 | 格式 |
+|------|----------|----------|------|------|
+| 一级标题 | SimHei (黑体) | Times New Roman | 三号 16pt | 居中，前后各空一行 |
+| 二级标题 | SimHei (黑体) | Times New Roman | 小四 12pt | 首行缩进2字符 |
+| 三级标题 | KaiTi_GB2312 (楷体) | Times New Roman | 小四 12pt | 首行缩进2字符 |
+| 正文 | SimSun (宋体) | Times New Roman | 小四 12pt | 首行缩进2字符，1.5倍行距 |
+| 摘要标题 | SimHei (黑体) | Times New Roman | 三号 16pt | 居中，前后各空一行 |
+| 摘要正文 | SimSun (宋体) | Times New Roman | 小四 12pt | 首行缩进2字符 |
+| 关键词标签 | SimSun (宋体) | - | 小四 12pt | 加粗 |
+| 参考文献 | KaiTi_GB2312 (楷体) | Times New Roman | 五号 10.5pt | 顶格书写 |
+| 表题 | SimHei (黑体) | - | 五号 10.5pt | 表格上方居中 |
+| 图题 | SimHei (黑体) | Times New Roman | 五号 10.5pt | 图片下方居中 |
+| 页眉 | SimHei (黑体) | - | 小五 9pt | 靠右 |
+| 页脚 | SimSun (宋体) | - | 小五 9pt | 居中 |
 
-**Practice Report (`practice`):**
-1. Practice overview
-2. Practice content
-3. Practice results
-4. Experience and reflections
-5. References（可选，用户主动要求时才添加）
+### 东亚字体设置（必须！）
 
-**Graduation Thesis (`graduation`):**
-1. Cover page（不生成，用户手动复制）
-2. Originality declaration ⚠️ 需从官方模板复制
-3. Copyright authorization ⚠️ 需从官方模板复制
-4. Abstract (Chinese)
-5. Abstract (English)
-6. Table of Contents（占位，需在 Word 中插入）
-7. Main body (multiple chapters)
-8. Conclusion
-9. References（可选，用户提供内容时才添加）
-10. Acknowledgments（可选，用户主动要求时才添加）
-11. Appendices (if any)
+python-docx 不直接支持中文字体，必须通过 XML 设置 `w:eastAsia`：
 
-**Course Design (`course-design`):**
-1. Design task description
-2. Design analysis
-3. Design implementation
-4. Testing and results
-5. Conclusion
-6. References（可选，用户主动要求时才添加）
+```python
+def set_east_asian_font(run, font_name):
+    rPr = run._element.get_or_add_rPr()
+    rFonts = rPr.find(qn('w:rFonts'))
+    if rFonts is None:
+        rFonts = parse_xml(f'<w:rFonts {nsdecls("w")}/>')
+        rPr.insert(0, rFonts)
+    rFonts.set(qn('w:eastAsia'), font_name)
+```
+
+**每个 add_run() 后都要调用此函数设置东亚字体，否则中文会使用默认字体。**
+
+### 页眉页脚规则
+
+- 封面页：无页眉页脚
+- 前言部分（摘要、目录）：页脚罗马数字页码 (I, II, III...)
+- 正文部分：页脚"第X页 共Y页"（阿拉伯数字）
+- 页眉：报告标题，SimHei 小五号，靠右
+
+---
+
+## 章节结构（按报告类型）
+
+### 实验报告 (experiment)
+
+```
+封面占位（红色提示）
+一、实验目的
+二、实验原理
+三、实验设备与材料
+四、实验步骤
+五、实验结果
+六、数据分析
+七、结论
+参考文献（可选，用户要求时才添加）
+```
+
+**标题使用中文数字编号（一、二、三...），一级标题。**
+
+### 课程报告 (course)
+
+```
+封面占位（红色提示）
+中文摘要 + 关键词
+英文摘要 + Key words
+目录占位（红色提示，用户在 Word 中插入）
+第一章 xxx
+  1.1 xxx
+  1.2 xxx
+第二章 xxx
+  2.1 xxx
+  2.2 xxx
+...
+结论
+参考文献（可选）
+致谢（可选）
+```
+
+**章节标题使用"第X章"格式，二级标题使用"X.X"格式。**
+
+### 实践报告 (practice)
+
+```
+封面占位（红色提示）
+一、实践概况
+二、实践内容
+三、实践成果
+四、心得体会
+参考文献（可选，用户要求时才添加）
+```
+
+**标题使用中文数字编号（一、二、三...），一级标题。**
+
+### 毕业论文 (graduation)
+
+```
+封面占位（红色提示）
+原创性声明占位（红色提示，用户从 resource/附件6 复制）
+使用授权书占位（红色提示，用户从 resource/附件6 复制）
+--- 新分节，前言部分罗马页码 ---
+中文摘要 + 关键词
+英文摘要 + Key words
+目录占位（红色提示）
+--- 新分节，正文部分阿拉伯页码 ---
+第1章 绪论
+  1.1 研究背景
+  1.2 研究意义
+  1.3 国内外研究现状
+第2章 相关技术
+  2.1 xxx
+  2.2 xxx
+第3章 系统设计/实验方法
+  3.1 xxx
+  3.2 xxx
+第4章 实验结果与分析
+  4.1 xxx
+  4.2 xxx
+第5章 结论
+参考文献（可选，用户提供内容时才添加）
+致谢（可选，用户要求时才添加）
+```
+
+**章节标题使用"第X章"格式。毕业论文需要分节管理：前言部分用罗马页码，正文用阿拉伯页码。**
+
+### 课程设计 (course-design)
+
+```
+封面占位（红色提示）
+一、设计任务
+二、设计分析
+三、设计实现
+四、测试与结果
+五、结论
+参考文献（可选，用户要求时才添加）
+```
+
+---
 
 ## Important Rules
 
-### Cover Page
-封面页不自动生成。用户需自行从官方模板复制：
-- `resource/附件7：中南大学毕业论文（设计）材料册封面.docx`
+### 封面页
+不生成。用户从 `resource/附件7：中南大学毕业论文（设计）材料册封面.docx` 复制。
 
-### Declaration & Authorization (Graduation Thesis Only)
-原创性声明和版权授权书不自动生成，需从官方模板复制：
-- `resource/附件6：中南大学毕业论文（设计）模版.doc`
+### 原创性声明/授权书（仅毕业论文）
+不生成。用户从 `resource/附件6：中南大学毕业论文（设计）模版.doc` 复制。
 
-### Optional Sections
-以下部分仅在用户明确要求时才包含：
-- **参考文献（References）** — 不要自动生成占位内容
-- **致谢（Acknowledgments）** — 不要默认包含
+### 可选部分
+仅在用户明确要求时包含：
+- **参考文献** — 不要自动生成占位内容
+- **致谢** — 不要默认包含
 
-### Charts and Figures
-- 仅当用户提供具体数据时才生成图表
-- 图表使用 matplotlib 生成，PNG 格式 300 DPI 嵌入 Word
-- 图表风格遵循 `references/matplotlib_styles.md` 中的学术风格配置
-- 图题格式：黑体五号居中，"图X  图题"
+### 图表
+- 仅当用户提供具体数据时生成
+- 使用 matplotlib，PNG 格式 300 DPI
+- 图题：黑体五号居中，格式"图X  图题"
+- 宽度 12cm（页面约85%）
 
-### Tables
-- 表题在表格上方，黑体五号居中
-- 表格样式参考 `references/table_styles.md`
-- 学术表格推荐使用三线表或带斑纹的学术表格样式
+### 表格
+- 表题在表格上方，黑体五号居中，格式"表X  表题"
+- 使用 `add_table_styled()` 函数（已内置表头底色和字体设置）
 
-## Header and Footer
+---
 
-- **Cover page**: No headers or footers
-- **Front matter** (abstract, TOC): Roman numerals (I, II, III...)
-- **Body text**: Arabic numerals ("第X页 共Y页")
-- **Header**: Title in SimHei 小五号, aligned right
+## 深入参考（可选读取）
+
+以下文件在需要特殊操作时参考，**正常流程不需要读取**：
+
+- `references/formatting_guide.md` — 完整 CSU 格式规范原文
+- `references/docx_api_reference.md` — python-docx API 速查（复杂表格合并、特殊格式等）
+- `references/table_styles.md` — 三线表、简洁表格等样式模板
+- `references/matplotlib_styles.md` — 各类图表（折线/柱状/散点/饼图/箱线/热力/雷达/3D）的完整代码
+- `examples/` — 各报告类型的完整示例脚本
 
 ## Dependencies
 
 - Python 3.7+
-- python-docx: `pip install python-docx`
-- matplotlib: `pip install matplotlib`（需要图表时）
+- python-docx >= 0.8.11
+- matplotlib >= 3.5.0（需要图表时）
 - Fonts: SimHei, SimSun, KaiTi GB2312, Times New Roman
-
-## References
-
-- Formatting Guide: `references/formatting_guide.md`
-- python-docx API: `references/docx_api_reference.md`
-- Table Styles: `references/table_styles.md`
-- Matplotlib Styles: `references/matplotlib_styles.md`
-- Script Template: `templates/script_template.py`
-- CSU Template: `resource/附件6：中南大学毕业论文（设计）模版.doc`
-- CSU Cover: `resource/附件7：中南大学毕业论文（设计）材料册封面.docx`
