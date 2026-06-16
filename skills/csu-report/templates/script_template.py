@@ -503,6 +503,14 @@ def add_table_styled(doc, data, caption=None, table_num=1, style='academic'):
 
             # style == 'simple' 时使用默认 Table Grid，无需额外设置
 
+    # 防止表格行跨页拆分：设置 cantSplit（行不拆分）和 keepNext（行与下一行保持同页）
+    for row in table.rows:
+        trPr = row._tr.get_or_add_trPr()
+        cantSplit = OxmlElement('w:cantSplit')
+        trPr.append(cantSplit)
+        keepNext = OxmlElement('w:keepNext')
+        trPr.append(keepNext)
+
     doc.add_paragraph()
     return table
 
@@ -704,17 +712,36 @@ def _insert_field(paragraph, field_code):
 # ============================================================
 
 def set_academic_matplotlib_style():
-    """配置 matplotlib 学术风格（中文支持、字号、网格等）。"""
+    """配置 matplotlib 学术风格（中文支持、字号、网格、自动布局等）。
+
+    字号设计：图表嵌入 Word 后宽度约 12cm，字号需足够大以保证清晰可读。
+    布局设计：使用 constrained_layout 自动避免标题、坐标轴标签、图例重叠。
+    """
     plt.rcParams.update({
+        # 中文字体
         'font.sans-serif': ['SimSun', 'SimHei', 'Microsoft YaHei'],
         'axes.unicode_minus': False,
-        'font.size': 10.5,
-        'axes.titlesize': 12,
-        'axes.labelsize': 10.5,
-        'xtick.labelsize': 9,
-        'ytick.labelsize': 9,
+
+        # 字号：全面放大，嵌入 12cm 宽图片后仍清晰可读
+        'font.size': 12,               # 基础字号
+        'axes.titlesize': 14,          # 标题
+        'axes.labelsize': 12,          # 坐标轴标签
+        'xtick.labelsize': 10.5,       # X轴刻度
+        'ytick.labelsize': 10.5,       # Y轴刻度
+        'legend.fontsize': 10.5,       # 图例
+        'figure.titlesize': 14,        # figure 总标题
+
+        # 布局：constrained_layout 自动调整子图间距，避免文字重叠
+        # 注意：启用后不再需要手动调用 plt.tight_layout()
+        'figure.constrained_layout.use': True,
+        'figure.constrained_layout.h_pad': 0.04,
+        'figure.constrained_layout.w_pad': 0.04,
+
+        # 线宽
         'lines.linewidth': 1.5,
         'axes.linewidth': 0.8,
+
+        # 背景与网格
         'figure.facecolor': 'white',
         'axes.facecolor': 'white',
         'axes.grid': True,
@@ -722,8 +749,16 @@ def set_academic_matplotlib_style():
         'grid.linestyle': '--',
         'grid.linewidth': 0.5,
         'grid.alpha': 0.7,
+
+        # 刻度方向朝内
         'xtick.direction': 'in',
         'ytick.direction': 'in',
+
+        # 图例边框
+        'legend.framealpha': 0.8,
+        'legend.edgecolor': '#CCCCCC',
+
+        # 保存 DPI
         'savefig.dpi': 300,
         'savefig.bbox': 'tight',
     })
@@ -810,6 +845,7 @@ def main():
     # ax.set_ylabel('Y')
     # ax.set_title('标题')
     # add_figure(doc, fig, caption='图表标题', fig_num=1)
+    # 注意：constrained_layout 已全局启用，不需要调用 plt.tight_layout()
 
     # ----------------------------------------------------------
     # 6.5 代码块（如有）

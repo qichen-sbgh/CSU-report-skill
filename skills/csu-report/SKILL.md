@@ -313,6 +313,7 @@ def set_east_asian_font(run, font_name):
   - `style='academic'`（默认）：学术表格，表头浅灰底色 + 斑马纹 + 外粗内细边框
   - `style='three-line'`：三线表，仅顶线/表头下线/底线，适合毕业论文
   - `style='simple'`：简洁表格，Word 默认 Table Grid 样式
+- 已内置跨页保护（`cantSplit` + `keepNext`），表格行不会被拆分到两页
 
 ### 图表
 - 使用 matplotlib 生成图表，PNG 格式 300 DPI
@@ -322,6 +323,8 @@ def set_east_asian_font(run, font_name):
 - 支持所有 matplotlib 图表类型：折线图、柱状图、散点图、饼图、箱线图、直方图、热力图、雷达图、3D图
 - 图表样式使用 `set_academic_matplotlib_style()` 统一配置
 - 配色方案：`ACADEMIC_COLORS = ['#2E5E8E', '#E8594F', '#4DAF4A', '#984EA3', '#FF7F00']`
+- 已全局启用 `constrained_layout`，**不要调用 `plt.tight_layout()`**，两者冲突
+- 字号已针对 12cm 宽图片优化：标题 14pt、坐标轴 12pt、刻度/图例 10.5pt
 
 ### 代码块
 - 使用 `add_code_block()` 函数插入带语法高亮的代码块

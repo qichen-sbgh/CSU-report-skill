@@ -429,6 +429,14 @@ def add_table_styled(doc, data, caption=None, table_num=1, style='three-line'):
                     right=thick if j == cols - 1 else thin,
                 )
 
+    # 防止表格行跨页拆分
+    for row in table.rows:
+        trPr = row._tr.get_or_add_trPr()
+        cantSplit = OxmlElement('w:cantSplit')
+        trPr.append(cantSplit)
+        keepNext = OxmlElement('w:keepNext')
+        trPr.append(keepNext)
+
     doc.add_paragraph()
     return table
 
@@ -441,9 +449,13 @@ def main():
     plt.rcParams.update({
         'font.sans-serif': ['SimSun', 'SimHei', 'Microsoft YaHei'],
         'axes.unicode_minus': False,
-        'font.size': 10.5,
-        'axes.titlesize': 12,
-        'axes.labelsize': 10.5,
+        'font.size': 12,
+        'axes.titlesize': 14,
+        'axes.labelsize': 12,
+        'xtick.labelsize': 10.5,
+        'ytick.labelsize': 10.5,
+        'legend.fontsize': 10.5,
+        'figure.constrained_layout.use': True,
         'lines.linewidth': 1.5,
         'figure.facecolor': 'white',
         'axes.facecolor': 'white',
@@ -640,7 +652,6 @@ def main():
     ax2.set_title('训练与验证准确率')
     ax2.legend()
 
-    plt.tight_layout()
     add_figure(doc, fig, caption='模型训练过程曲线', fig_num=1)
 
     add_heading_styled(doc, '4.3 测试结果', level=2)

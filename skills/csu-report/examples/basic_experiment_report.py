@@ -206,6 +206,14 @@ def add_table_styled(doc, data, caption=None, table_num=1, style='academic'):
                 bottom_b = medium if i == 0 else (thick if i == rows - 1 else no_b)
                 set_cell_border(cell, top=top_b, bottom=bottom_b, left=no_b, right=no_b)
 
+    # 防止表格行跨页拆分
+    for row in table.rows:
+        trPr = row._tr.get_or_add_trPr()
+        cantSplit = OxmlElement('w:cantSplit')
+        trPr.append(cantSplit)
+        keepNext = OxmlElement('w:keepNext')
+        trPr.append(keepNext)
+
     doc.add_paragraph()
     return table
 
