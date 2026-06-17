@@ -334,9 +334,10 @@ def add_declaration_placeholder(doc, title, instructions):
     doc.add_page_break()
 
 
-def add_figure(doc, fig, caption=None, fig_num=1, width_cm=12):
+def add_figure(doc, fig, caption=None, fig_num=1, width_cm=14):
+    """基准参数：DPI=500, 嵌入宽度=14cm。"""
     buf = io.BytesIO()
-    fig.savefig(buf, format='png', dpi=300, bbox_inches='tight')
+    fig.savefig(buf, format='png', dpi=500, bbox_inches='tight')
     buf.seek(0)
 
     p_img = doc.add_paragraph()
@@ -462,7 +463,7 @@ def main():
         'axes.grid': True,
         'grid.color': '#CCCCCC',
         'grid.linestyle': '--',
-        'savefig.dpi': 300,
+        'savefig.dpi': 500,
         'savefig.bbox': 'tight',
     })
 

@@ -53,7 +53,7 @@ def set_academic_matplotlib_style():
         'font.sans-serif': ['SimSun', 'SimHei', 'Microsoft YaHei'],
         'axes.unicode_minus': False,
 
-        # 字号：全面放大，嵌入 12cm 宽图片后仍清晰可读
+        # 字号：针对 14cm 宽图片优化
         'font.size': 12,               # 基础字号
         'axes.titlesize': 14,          # 标题
         'axes.labelsize': 12,          # 坐标轴标签
@@ -90,7 +90,7 @@ def set_academic_matplotlib_style():
         'legend.edgecolor': '#CCCCCC',
 
         # 保存 DPI
-        'savefig.dpi': 300,
+        'savefig.dpi': 500,
         'savefig.bbox': 'tight',
     })
 
@@ -263,10 +263,10 @@ def add_body_text(doc, text):
         set_east_asian_font(run, FONTS['simsun'])
 
 
-def add_figure(doc, fig, caption=None, fig_num=1, width_cm=12):
-    """将 matplotlib 图表嵌入文档。"""
+def add_figure(doc, fig, caption=None, fig_num=1, width_cm=14):
+    """将 matplotlib 图表嵌入文档。基准参数：DPI=500, 嵌入宽度=14cm。"""
     buf = io.BytesIO()
-    fig.savefig(buf, format='png', dpi=300, bbox_inches='tight')
+    fig.savefig(buf, format='png', dpi=500, bbox_inches='tight')
     buf.seek(0)
 
     p_img = doc.add_paragraph()

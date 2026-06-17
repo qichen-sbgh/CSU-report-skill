@@ -376,18 +376,21 @@ def add_code_block(doc, code, language=None, show_line_numbers=True):
     doc.add_paragraph()
 
 
-def add_figure(doc, fig, caption=None, fig_num=1, width_cm=12):
+def add_figure(doc, fig, caption=None, fig_num=1, width_cm=14):
     """将 matplotlib Figure 嵌入 Word 文档。
+
+    基准参数（经过实测调优）：DPI=500, figsize=(6,4), 嵌入宽度=14cm。
+    大多数图表直接使用默认值即可；特殊场景（如多子图、雷达图）可微调 figsize，但 DPI 和 width_cm 一般不需要改。
 
     Args:
         doc: Document 对象
         fig: matplotlib Figure 对象
         caption: 图题文本（不含"图X"前缀）
         fig_num: 图序号
-        width_cm: 图片宽度(cm)，默认12cm
+        width_cm: 图片宽度(cm)，默认14cm
     """
     buf = io.BytesIO()
-    fig.savefig(buf, format='png', dpi=300, bbox_inches='tight')
+    fig.savefig(buf, format='png', dpi=500, bbox_inches='tight')
     buf.seek(0)
 
     # 插入图片
@@ -714,15 +717,21 @@ def _insert_field(paragraph, field_code):
 def set_academic_matplotlib_style():
     """配置 matplotlib 学术风格（中文支持、字号、网格、自动布局等）。
 
-    字号设计：图表嵌入 Word 后宽度约 12cm，字号需足够大以保证清晰可读。
-    布局设计：使用 constrained_layout 自动避免标题、坐标轴标签、图例重叠。
+    基准参数（经过实测调优）：
+    - DPI=500, figsize=(6,4), 嵌入宽度=14cm
+    - 字号：标题14pt, 坐标轴12pt, 刻度/图例10.5pt
+    - 线宽：1.5
+    - 配色：ACADEMIC_COLORS（蓝红绿紫橙）
+
+    大多数图表直接使用这些基准值即可。
+    如需微调，建议只改 figsize（如多子图用更大画布），其他参数一般不动。
     """
     plt.rcParams.update({
         # 中文字体
         'font.sans-serif': ['SimSun', 'SimHei', 'Microsoft YaHei'],
         'axes.unicode_minus': False,
 
-        # 字号：全面放大，嵌入 12cm 宽图片后仍清晰可读
+        # 字号：针对 14cm 宽图片优化
         'font.size': 12,               # 基础字号
         'axes.titlesize': 14,          # 标题
         'axes.labelsize': 12,          # 坐标轴标签
@@ -758,8 +767,8 @@ def set_academic_matplotlib_style():
         'legend.framealpha': 0.8,
         'legend.edgecolor': '#CCCCCC',
 
-        # 保存 DPI
-        'savefig.dpi': 300,
+        # 保存 DPI（基准值，不要随意降低）
+        'savefig.dpi': 500,
         'savefig.bbox': 'tight',
     })
 
@@ -839,6 +848,8 @@ def main():
     # ----------------------------------------------------------
     # 6. 图表（如有）
     # ----------------------------------------------------------
+    # 基准参数：figsize=(6,4), DPI=500, 嵌入宽度=14cm（add_figure 默认值）
+    # 特殊图表可微调 figsize，但 DPI 和嵌入宽度一般不动
     # fig, ax = plt.subplots(figsize=(6, 4))
     # ax.plot([1, 2, 3], [4, 5, 6])
     # ax.set_xlabel('X')

@@ -307,9 +307,8 @@ def set_east_asian_font(run, font_name):
 
 ### 图表
 - 仅当用户提供具体数据时生成
-- 使用 matplotlib，PNG 格式 300 DPI
+- 使用 matplotlib，PNG 格式
 - 图题：黑体五号居中，格式"图X  图题"
-- 宽度 12cm（页面约85%）
 
 ### 表格
 - 表题在表格上方，黑体五号居中，格式"表X  表题"
@@ -320,15 +319,33 @@ def set_east_asian_font(run, font_name):
 - 已内置跨页保护（`cantSplit` + `keepNext`），表格行不会被拆分到两页
 
 ### 图表
-- 使用 matplotlib 生成图表，PNG 格式 300 DPI
-- 使用 `add_figure()` 函数嵌入 Word 文档
+- 使用 matplotlib 生成图表，PNG 格式
+- 使用 `add_figure()` 函数嵌入 Word 文档（默认已配置基准参数，一般不需要改）
 - 图题在图片下方，黑体五号居中，格式"图X  图题"
-- 图片宽度默认 12cm（页面约85%）
 - 支持所有 matplotlib 图表类型：折线图、柱状图、散点图、饼图、箱线图、直方图、热力图、雷达图、3D图
 - 图表样式使用 `set_academic_matplotlib_style()` 统一配置
 - 配色方案：`ACADEMIC_COLORS = ['#2E5E8E', '#E8594F', '#4DAF4A', '#984EA3', '#FF7F00']`
 - 已全局启用 `constrained_layout`，**不要调用 `plt.tight_layout()`**，两者冲突
-- 字号已针对 12cm 宽图片优化：标题 14pt、坐标轴 12pt、刻度/图例 10.5pt
+
+#### 基准参数（经过实测调优，优先使用）
+
+| 参数 | 基准值 | 说明 |
+|------|--------|------|
+| DPI | 500 | 保存分辨率，确保 Word 中清晰 |
+| figsize | (6, 4) | 大多数单图的最佳画布 |
+| 嵌入宽度 | 14cm | `add_figure()` 默认值 |
+| 字号 | 标题14 / 坐标轴12 / 刻度图例10.5 | 针对 14cm 宽图片优化 |
+| 线宽 | 1.5 | 折线/散点拟合线 |
+| 配色 | ACADEMIC_COLORS | 蓝红绿紫橙 5 色 |
+
+**使用方式：** 直接调用 `add_figure(doc, fig, caption='...')` 即可，DPI 和宽度已内置基准值。
+
+**允许微调的场景：**
+- 多子图/并排图：可适当增大 figsize，如 `(10, 4)` 或 `(8, 6)`
+- 雷达图/极坐标图：figsize 可用 `(5, 5)` 保持正方形
+- 3D 图：figsize 可用 `(7, 5)` 给 z 轴留空间
+
+**不要随意修改的参数：** DPI（500）、嵌入宽度（14cm）、字号方案、线宽——这些是经过实测的最优组合。
 
 ### 代码块
 - 使用 `add_code_block()` 函数插入带语法高亮的代码块

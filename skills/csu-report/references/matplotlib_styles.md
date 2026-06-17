@@ -23,11 +23,13 @@ plt.rcParams['axes.unicode_minus'] = False  # 解决负号显示问题
 def set_academic_style():
     """设置 matplotlib 学术风格。
 
-    字号设计：图表嵌入 Word 后宽度约 12cm，字号需足够大以保证清晰可读。
-    布局设计：使用 constrained_layout 自动避免标题、坐标轴标签、图例重叠。
+    基准参数（经过实测调优）：
+    - DPI=500, figsize=(6,4), 嵌入宽度=14cm
+    - 字号：标题14pt, 坐标轴12pt, 刻度/图例10.5pt
+    - 线宽：1.5
     """
     plt.rcParams.update({
-        # 字号：针对 12cm 宽图片优化，确保清晰可读
+        # 字号：针对 14cm 宽图片优化
         'font.size': 12,               # 基础字号
         'axes.titlesize': 14,          # 标题
         'axes.labelsize': 12,          # 坐标轴标签
@@ -63,8 +65,8 @@ def set_academic_style():
         'legend.framealpha': 0.8,
         'legend.edgecolor': '#CCCCCC',
 
-        # 保存 DPI
-        'savefig.dpi': 300,
+        # 保存 DPI（基准值，不要随意降低）
+        'savefig.dpi': 500,
         'savefig.bbox': 'tight',
     })
 ```
@@ -87,28 +89,33 @@ for i, series in enumerate(data_series):
 
 ## 4. 嵌入 Word 最佳实践
 
+> **基准参数（经过实测调优）：** DPI=500, figsize=(6,4), 嵌入宽度=14cm, 字号标题14/坐标轴12/刻度图例10.5, 线宽1.5。
+> 直接使用 `add_figure()` 即可（已内置基准值），特殊图表可微调 figsize。
+
 ```python
 import io
 from docx.shared import Cm
 
-def save_figure_to_docx(fig, doc, caption=None, fig_num=1, width_cm=12):
+def save_figure_to_docx(fig, doc, caption=None, fig_num=1, width_cm=14):
     """将 matplotlib 图表嵌入 Word 文档。
+
+    基准参数：DPI=500, figsize=(6,4), 嵌入宽度=14cm。
 
     Args:
         fig: matplotlib Figure 对象
         doc: python-docx Document 对象
         caption: 图题文本
         fig_num: 图序号
-        width_cm: 图片宽度(cm)，默认12cm（页面宽度约85%）
+        width_cm: 图片宽度(cm)，默认14cm
     """
     from docx.oxml.ns import qn, nsdecls
     from docx.oxml import parse_xml
     from docx.enum.text import WD_ALIGN_PARAGRAPH
     from docx.shared import Pt
 
-    # 保存到 BytesIO（PNG 格式，300 DPI）
+    # 保存到 BytesIO（PNG 格式，500 DPI）
     buf = io.BytesIO()
-    fig.savefig(buf, format='png', dpi=300, bbox_inches='tight')
+    fig.savefig(buf, format='png', dpi=500, bbox_inches='tight')
     buf.seek(0)
 
     # 插入图片
@@ -385,7 +392,7 @@ from docx import Document
 # 1. 设置学术风格（已全局启用 constrained_layout，不需要 tight_layout）
 set_academic_style()
 
-# 2. 创建图表
+# 2. 创建图表（基准 figsize=(6,4)）
 fig, ax = plt.subplots(figsize=(6, 4))
 x = np.linspace(0, 10, 50)
 ax.plot(x, np.sin(x), color=ACADEMIC_COLORS[0], label='sin(x)')
@@ -395,7 +402,7 @@ ax.set_ylabel('Y')
 ax.set_title('三角函数')
 ax.legend()
 
-# 3. 嵌入 Word
+# 3. 嵌入 Word（DPI=500, 宽度=14cm 已内置）
 doc = Document()
 save_figure_to_docx(fig, doc, caption='三角函数曲线', fig_num=1)
 doc.save('report_with_chart.docx')
@@ -412,8 +419,12 @@ doc.save('report_with_chart.docx')
   fig, ax = plt.subplots(figsize=(6, 4), constrained_layout=False)
   ```
 
-### 何时需要手动调整
+### 何时需要微调
 
-- **极坐标/雷达图**：constrained_layout 对极坐标支持有限，可能需要手动调整 `fig.subplots_adjust()`
+基准参数适用于大多数单图场景。以下情况可微调 **figsize**（DPI/字号/线宽一般不动）：
+
+- **多子图/并排图**：增大 figsize，如 `(10, 4)` 或 `(8, 6)`
+- **极坐标/雷达图**：用 `(5, 5)` 保持正方形，constrained_layout 支持有限时可手动 `fig.subplots_adjust()`
+- **3D 图**：用 `(7, 5)` 给 z 轴留空间
 - **多子图 + colorbar**：constrained_layout 能自动处理，但如需精确控制 colorbar 大小，可用 `fig.colorbar(im, ax=ax, shrink=0.8)`
 - **超长刻度标签**：如果 X 轴是中文分类名且较长，建议旋转：`ax.set_xticklabels(labels, rotation=30, ha='right')`

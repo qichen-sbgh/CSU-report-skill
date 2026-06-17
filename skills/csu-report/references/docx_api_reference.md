@@ -150,14 +150,15 @@ set_cell_border(cell, top={'sz': '12', 'val': 'single', 'color': '000000', 'spac
 from docx.shared import Cm
 
 # 从文件插入
-doc.add_picture('chart.png', width=Cm(12))
+doc.add_picture('chart.png', width=Cm(14))
 
 # 从 BytesIO 插入（适合 matplotlib）
+# 基准参数：DPI=500, 嵌入宽度=14cm
 import io
 buf = io.BytesIO()
-fig.savefig(buf, format='png', dpi=300, bbox_inches='tight')
+fig.savefig(buf, format='png', dpi=500, bbox_inches='tight')
 buf.seek(0)
-doc.add_picture(buf, width=Cm(12))
+doc.add_picture(buf, width=Cm(14))
 ```
 
 ## 7. 列表格式化
