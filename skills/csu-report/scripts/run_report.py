@@ -20,7 +20,19 @@ import subprocess
 import sys
 import os
 import json
-import glob
+from pathlib import Path
+
+
+def document_state(directory):
+    state = {}
+    for file in Path(directory).glob('*.docx'):
+        try:
+            info = file.stat()
+        except FileNotFoundError:
+            continue
+        if file.is_file():
+            state[str(file)] = (info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+    return state
 
 
 def run_script(script_path: str, output_dir: str = None, timeout: int = 60) -> dict:
@@ -57,10 +69,8 @@ def run_script(script_path: str, output_dir: str = None, timeout: int = 60) -> d
     else:
         work_dir = os.path.dirname(os.path.abspath(script_path))
 
-    # 记录执行前的 .docx 文件
-    existing_docs = set(glob.glob(os.path.join(work_dir, '*.docx')))
-
     try:
+        existing_docs = document_state(work_dir)
         # 使用 subprocess 执行脚本
         result = subprocess.run(
             [sys.executable, os.path.abspath(script_path)],
@@ -69,12 +79,15 @@ def run_script(script_path: str, output_dir: str = None, timeout: int = 60) -> d
             cwd=work_dir,
             encoding='utf-8',
             errors='replace',  # 遇到编码错误时替换而非崩溃
-            env={**os.environ, 'PYTHONIOENCODING': 'utf-8'},
+            env={
+                **os.environ,
+                'PYTHONIOENCODING': 'utf-8',
+                'CSU_REPORT_ROOT': str(Path(__file__).resolve().parents[3]),
+            },
         )
 
-        # 找出新生成的 .docx 文件
-        current_docs = set(glob.glob(os.path.join(work_dir, '*.docx')))
-        new_docs = sorted(current_docs - existing_docs)
+        current_docs = document_state(work_dir)
+        new_docs = sorted(file for file, info in current_docs.items() if existing_docs.get(file) != info)
 
         return {
             'success': result.returncode == 0,

@@ -45,7 +45,7 @@ Collect the following from the user:
 - Tables — 仅当用户提供数据时生成
 - Figures/Charts — 仅当用户提供数据时生成
 
-**不需要收集：** 学生个人信息（姓名、学号、专业班级、指导教师、学院），封面页不自动生成。
+**封面个人信息可选：** 姓名、学号、专业班级、指导教师、学院只使用用户主动提供的信息，缺项留空，不复制模板中的原值。学号按字符串填写，保留前导零。
 
 ### Step 2: Copy Template Script
 
@@ -62,6 +62,8 @@ cp <skill_dir>/templates/script_template.py ./csu_report_<timestamp>.py
 模板已包含：
 - 所有必要的 import 语句
 - 字号常量 `SIZES` 和字体常量 `FONTS`
+- `create_report_document()` — 初始化文档，可自动加附件 7 样式的校徽封面
+- `create_cover_document()` — 只生成单页封面
 - `set_east_asian_font()` — 东亚字体设置（必须使用，否则中文显示异常）
 - `set_run_font()` — 统一字体设置
 - `add_heading_styled()` — CSU 规范标题（一级三号黑体居中，二级小四黑体，三级小四楷体）
@@ -79,32 +81,22 @@ cp <skill_dir>/templates/script_template.py ./csu_report_<timestamp>.py
 
 在 `main()` 中按顺序填充以下内容：
 
-#### 3.1 页面设置（模板已包含，不要修改）
+#### 3.1 页面与封面
 
 ```python
-section = doc.sections[0]
-section.page_width = Cm(21.0)    # A4
-section.page_height = Cm(29.7)
-section.top_margin = Cm(2.5)
-section.bottom_margin = Cm(2.5)
-section.left_margin = Cm(3.0)
-section.right_margin = Cm(2.0)
+fields = {'题目': '报告题目'}  # 其他字段：学生、学号、专业班级、指导教师、学院
+doc = create_report_document(fields)
 ```
 
-#### 3.2 封面页（不生成，可添加红色占位提示）
+保留附件 7 的校徽、校名图、A4 版式和可编辑信息表。正文从下一页开始；若添加正文页眉页脚，使用 `add_page_numbering(doc.sections[-1], ...)`，不要改封面分节。
 
-```python
-p = doc.add_paragraph()
-p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-p.paragraph_format.space_before = Pt(120)
-run = p.add_run('【封面页请从官方模板复制】')
-run.font.color.rgb = RGBColor(255, 0, 0)
-doc.add_page_break()
-```
+只要封面时用 `create_cover_document(fields)`。不需要封面，或要按附件 6 单独处理毕业论文题名页时，用 `create_report_document()`。
 
-#### 3.3 按报告类型填充章节（见下方"章节结构"一节）
+已有报告正文时，优先用 `csucli report fill <报告.docx> --fields <封面.json>` 补填，避免重新生成并覆盖报告内容。
 
-#### 3.4 修改输出文件名
+#### 3.2 按报告类型填充章节（见下方"章节结构"一节）
+
+#### 3.3 修改输出文件名
 
 ```python
 output_path = '你的文件名.docx'  # ← 改为合适的中文文件名
@@ -117,15 +109,19 @@ doc.save(output_path)
 python <skill_dir>/scripts/run_report.py ./csu_report_<timestamp>.py
 ```
 
+运行器从仓库根目录定位 `resource/附件7…docx`，不依赖执行目录。若仅安装了 skill 子目录，或直接运行复制后的脚本，请为 `create_report_document()` 或 `create_cover_document()` 传入附件 7 的绝对 `template_path`。
+
 ### Step 5: Deliver Result
 
 1. 确认 .docx 文件已生成
 2. 告知用户文件位置
 3. **不要删除生成的脚本**，它保留在用户工作目录下供后续修改
 4. 提醒用户：
-   - 封面页需从 `resource/附件7` 复制填写
+   - 报告封面可在 Word 中继续编辑，未提供的信息留空
    - 毕业论文的原创性声明/授权书需从 `resource/附件6` 复制
    - 目录需在 Word 中插入（引用 → 目录 → 自动目录）
+
+交付前渲染最终 `.docx`，实际核对封面不带页脚、每个正文页页码递增、总页数相符。页脚保留可更新的 `PAGE` / `NUMPAGES` 域；仅在渲染确认后传入 `page_cache`（本节首页）和 `total_pages`（文档总页数）。同一节跨多页时各页共享一份缓存，不能把每页的页码都当成本节首页；需要不依赖域计算的固定视觉预览时，从验证后的文档导出 PDF。不要把未知页码写成看似真实的数字。
 
 ---
 
@@ -200,7 +196,7 @@ def set_east_asian_font(run, font_name):
 ### 实验报告 (experiment)
 
 ```
-封面占位（红色提示）
+报告封面（附件 7 样式）
 一、实验目的
 二、实验原理
 三、实验设备与材料
@@ -216,7 +212,7 @@ def set_east_asian_font(run, font_name):
 ### 课程报告 (course)
 
 ```
-封面占位（红色提示）
+报告封面（附件 7 样式）
 中文摘要 + 关键词
 英文摘要 + Key words
 目录占位（红色提示，用户在 Word 中插入）
@@ -237,7 +233,7 @@ def set_east_asian_font(run, font_name):
 ### 实践报告 (practice)
 
 ```
-封面占位（红色提示）
+报告封面（附件 7 样式）
 一、实践概况
 二、实践内容
 三、实践成果
@@ -250,7 +246,7 @@ def set_east_asian_font(run, font_name):
 ### 毕业论文 (graduation)
 
 ```
-封面占位（红色提示）
+论文题名页（按附件 6 处理）
 原创性声明占位（红色提示，用户从 resource/附件6 复制）
 使用授权书占位（红色提示，用户从 resource/附件6 复制）
 --- 新分节，前言部分罗马页码 ---
@@ -281,7 +277,7 @@ def set_east_asian_font(run, font_name):
 ### 课程设计 (course-design)
 
 ```
-封面占位（红色提示）
+报告封面（附件 7 样式）
 一、设计任务
 二、设计分析
 三、设计实现
@@ -295,7 +291,7 @@ def set_east_asian_font(run, font_name):
 ## Important Rules
 
 ### 封面页
-不生成。用户从 `resource/附件7：中南大学毕业论文（设计）材料册封面.docx` 复制。
+报告封面使用 `resource/附件7：中南大学毕业论文（设计）材料册封面.docx` 的版式，不将其用作毕业论文内页题名页。学院或课程提供了专用模板时，以该模板为准。
 
 ### 原创性声明/授权书（仅毕业论文）
 不生成。用户从 `resource/附件6：中南大学毕业论文（设计）模版.doc` 复制。

@@ -1,5 +1,6 @@
 # .gitignore
 __pycache__/
+.venv/
 *.pyc
 *.pyo
 *.egg-info/

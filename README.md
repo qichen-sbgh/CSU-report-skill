@@ -12,7 +12,7 @@
 - **CSU 格式合规** — 严格遵循中南大学毕业论文（设计）格式规范
 - **丰富的内容支持** — 正文、表格（学术表/三线表/简洁表）、图表（matplotlib）、代码块（语法高亮）
 - **模板驱动** — 以 `templates/script_template.py` 为起点，填充内容即可生成文档
-- **封面页灵活处理** — 不自动生成封面，用户从官方模板复制，避免隐私泄露
+- **可编辑的带校徽封面** — 附件 7 已清空个人信息，保留原校徽和中英文校名图；未提供的字段留空
 
 ---
 
@@ -34,6 +34,7 @@ pip install python-docx matplotlib pygments
 | 字体 | 用途 |
 |------|------|
 | SimHei（黑体） | 标题、封面 |
+| 华文楷体 | 附件 7 封面填写栏 |
 | SimSun（宋体） | 正文 |
 | KaiTi_GB2312（楷体） | 三级标题、参考文献 |
 | Times New Roman | 英文内容 |
@@ -57,12 +58,18 @@ Claude: [自动加载技能，收集信息，基于模板生成脚本，执行�
 ### 直接运行示例
 
 ```bash
-# 运行实验报告示例
-python skills/csu-report/examples/basic_experiment_report.py
+# 生成两页示例：带校徽封面 + 单摆实验正文（演示数据）
+python skills/csu-report/examples/branded_experiment_report.py
 
 # 运行毕业论文示例
 python skills/csu-report/examples/graduation_thesis.py
 ```
+
+带校徽的示例生成 `CSU-Report-封面示例.docx`。毕业论文的内页题名页仍以附件 6 为准，不由材料册封面替代。
+
+### CLI 集成
+
+`skills/csu-report/scripts/report_cli.py` 供 `csucli report` 按路径引用。支持 `example --output-dir DIR`、`cover --output FILE [--fields JSON_FILE]`、`fill DOCUMENT --fields JSON_FILE [--output FILE]` 和 `generate SCRIPT --output-dir DIR`。`fill` 只更新给定的封面字段，默认原地编辑。标准输出为一行 JSON：成功返回 `schema_version: 1`、`ok: true` 和绝对路径数组 `files`；失败返回 `ok: false` 和错误代码 `error`，进程非零退出。Python 排版不需要 CSU 登录。
 
 ---
 
@@ -75,7 +82,7 @@ python skills/csu-report/examples/graduation_thesis.py
 2. 复制 templates/script_template.py 到工作目录
 3. 只修改 main() 函数，填充具体内容
 4. 执行脚本生成 .docx 文件
-5. 提醒用户：封面页从官方模板复制，目录在 Word 中插入
+5. 检查封面字段；目录仍在 Word 中插入
 ```
 
 ### 脚本执行器
@@ -84,7 +91,9 @@ python skills/csu-report/examples/graduation_thesis.py
 python skills/csu-report/scripts/run_report.py <脚本路径> [输出目录]
 ```
 
-执行器提供安全执行（subprocess + 60s 超时保护），自动捕获输出并检测生成的 .docx 文件。
+执行器为复制到其他目录的脚本定位仓库内的附件 7，捕获输出并检测新生成的 `.docx` 文件（默认超时 60 秒）。只运行可信的脚本。
+
+使用 `create_report_document({'题目': '报告题目'})` 生成封面与正文分节；可选字段为 `学生`、`学号`、`专业班级`、`指导教师`、`学院`。不需要封面时用 `create_report_document()`；只要一页封面时用 `create_cover_document(fields)`。直接运行已复制的脚本时，可在函数调用中传入 `template_path` 指向附件 7。
 
 ---
 
@@ -145,6 +154,8 @@ python skills/csu-report/scripts/run_report.py <脚本路径> [输出目录]
 
 | 函数 | 说明 |
 |------|------|
+| `create_cover_document()` | 生成单页材料册样式封面 |
+| `create_report_document()` | 初始化正文，可加独立封面分节 |
 | `set_east_asian_font()` | 设置东亚字体（中文必须） |
 | `set_run_font()` | 统一字体设置 |
 | `add_heading_styled()` | CSU 规范标题（一级居中黑体，二级缩进黑体，三级缩进楷体） |
@@ -184,6 +195,7 @@ CSU-report-skill/
 │   ├── scripts/
 │   │   └── run_report.py                  ← 脚本执行器
 │   ├── examples/
+│   │   ├── branded_experiment_report.py   ← 带校徽封面的实验报告示例
 │   │   ├── basic_experiment_report.py     ← 实验报告示例
 │   │   ├── graduation_thesis.py           ← 毕业论文示例
 │   │   ├── course_report_with_charts.py   ← 课程报告（含图表）示例
@@ -248,7 +260,7 @@ A Claude Code skill for generating Word documents (.docx) that comply with Centr
 - **CSU-compliant formatting** — fonts, margins, spacing, headings follow official guidelines
 - **Rich content** — body text, tables (academic/three-line/simple), charts (matplotlib), code blocks (syntax highlighting)
 - **Template-driven** — copy `templates/script_template.py`, fill in content, execute to generate .docx
-- **Privacy-aware** — cover page not auto-generated; users copy from official templates
+- **Editable branded cover** — reuses the original CSU emblem and wordmark from the Attachment 7 materials cover; omitted fields stay blank
 
 ### Quick Start
 
@@ -263,7 +275,7 @@ pip install python-docx matplotlib pygments
 **Run examples directly:**
 
 ```bash
-python skills/csu-report/examples/basic_experiment_report.py
+python skills/csu-report/examples/branded_experiment_report.py
 python skills/csu-report/examples/graduation_thesis.py
 ```
 
@@ -273,7 +285,7 @@ python skills/csu-report/examples/graduation_thesis.py
 2. Copy `templates/script_template.py` to working directory
 3. Fill in the `main()` function with actual content
 4. Execute the script to generate .docx
-5. Remind user: copy cover page from official template, insert TOC in Word
+5. Review the supplied cover fields and insert the TOC in Word. Use Attachment 6 for the thesis title page.
 
 ### Supported Report Types
 

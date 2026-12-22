@@ -6,7 +6,7 @@ A Claude Code skill for generating academic reports that comply with Central Sou
 
 - **Multiple Report Types**: Supports experiment reports, course reports, practice reports, graduation theses, and course design documents
 - **CSU Compliance**: Follows official CSU formatting guidelines for fonts, margins, spacing, and structure
-- **Cover Page Generation**: Automatically generates CSU-standard cover pages
+- **Editable Cover Page**: Reuses the original CSU branding and layout from the Attachment 7 materials cover
 - **Chinese & English Support**: Handles both Chinese and English content with proper font settings
 - **Flexible Content**: Supports custom sections and content organization
 
@@ -43,17 +43,30 @@ Ensure the following fonts are installed on your system:
 
 ## Usage
 
-### Command Line Interface
+### Branded Experiment Report
+
+From the repository root, install the dependencies and generate the working two-page example:
+
+```bash
+pip install -r requirements.txt
+python skills/csu-report/examples/branded_experiment_report.py
+```
+
+To generate your own report, copy `templates/script_template.py`, edit `main()` with your fields and content, and run the copy through `scripts/run_report.py`. Omitted cover fields are left blank. Use Attachment 6 for a graduation thesis title page; Attachment 7 is the materials cover.
+
+### Legacy Examples (Not Runnable)
+
+The older examples below describe an API that is not present in this repository version. Use the template workflow above instead.
 
 ```bash
 python scripts/csu_report_generator.py \
   --type "experiment" \
   --title "Python程序设计实验" \
   --student "张三" \
-  --student-id "8208220101" \
+  --student-id "0000000000" \
   --major "计算机科学与技术2201班" \
   --instructor "李教授" \
-  --school "计算机学院" \
+  --school "示例学院" \
   --date "2026年6月" \
   --output "实验报告.docx"
 ```
@@ -91,10 +104,10 @@ generator.generate(
     title_en="Design and Implementation of Image Recognition System Based on Deep Learning",
     student_info={
         "name": "张三",
-        "student_id": "8208220101",
+        "student_id": "0000000000",
         "major": "计算机科学与技术2201班",
         "instructor": "李教授",
-        "school": "计算机学院"
+        "school": "示例学院"
     },
     content={
         "abstract_cn": "本文设计了一个基于深度学习的图像识别系统...",
@@ -136,7 +149,7 @@ generator.generate(
 - **Line Spacing**: 1.5x
 
 ### Font Specifications
-- **Cover Title**: SimHei, 45pt
+- **Attachment 7 Cover Title**: SimHei, 36pt (layout retained from the template)
 - **Abstract Title**: SimHei, 三号 (16pt)
 - **Body Text**: SimSun (Chinese) / Times New Roman (English), 小四号 (12pt)
 - **Headings**: SimHei, varying sizes based on level

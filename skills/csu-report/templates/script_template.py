@@ -9,21 +9,27 @@ CSU 报告脚本模板
 使用方式：
 1. 复制本模板到你的工作目录
 2. 只修改 main() 函数（取消注释、填充内容）
-3. python csu_report_xxx.py
+3. python <skill_dir>/scripts/run_report.py csu_report_xxx.py
 
 重要：不要修改或重写辅助函数，它们已严格遵循 CSU 格式规范。
 """
 
 import io
+import os
 import re
+from copy import deepcopy
+from pathlib import Path
+
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import numpy as np
 
 from docx import Document
+from docx.enum.style import WD_STYLE_TYPE
 from docx.shared import Pt, Cm, RGBColor
 from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.opc.constants import RELATIONSHIP_TYPE as RT
 from docx.oxml.ns import qn, nsdecls
 from docx.oxml import parse_xml, OxmlElement
 
@@ -52,6 +58,13 @@ FONTS = {
 # 学术配色方案
 ACADEMIC_COLORS = ['#2E5E8E', '#E8594F', '#4DAF4A', '#984EA3', '#FF7F00']
 
+_COVER_FILENAME = '附件7：中南大学毕业论文（设计）材料册封面.docx'
+_COVER_LABELS = ('题目', '学生', '学号', '专业班级', '指导教师', '学院')
+
+
+class CoverLayoutError(ValueError):
+    """文档首页不含可识别的附件 7 封面表格。"""
+
 
 # ============================================================
 # 辅助函数（已遵循 CSU 规范，不要修改）
@@ -78,6 +91,128 @@ def set_run_font(run, cn_font='SimSun', en_font='Times New Roman', size=12, bold
     set_east_asian_font(run, cn_font)
 
 
+def fill_cover_fields(doc, fields):
+    """更新附件 7 封面的指定字段，保留未提供的字段和正文。"""
+    unknown = fields.keys() - set(_COVER_LABELS)
+    if unknown:
+        raise ValueError(f'无法识别的封面字段: {", ".join(sorted(unknown))}')
+
+    if not doc.tables:
+        raise CoverLayoutError('未找到附件7封面的信息表。')
+    rows = doc.tables[0].rows
+    labels = tuple(''.join(row.cells[0].text.split()) for row in rows if len(row.cells) == 2)
+    if len(rows) != len(_COVER_LABELS) or labels != _COVER_LABELS:
+        raise CoverLayoutError('附件7封面模板的信息表格式不匹配。')
+
+    for label, row in zip(labels, rows):
+        if label not in fields:
+            continue
+        cell = row.cells[1]
+        for paragraph in cell.paragraphs:
+            for run in paragraph.runs:
+                run.text = ''
+        value = fields[label]
+        if value is None or value == '':
+            continue
+        paragraph = cell.paragraphs[0]
+        if paragraph.runs:
+            paragraph.runs[0].text = str(value)
+        else:
+            run = paragraph.add_run(str(value))
+            for props in paragraph._p.xpath('./w:pPr/w:rPr'):
+                run._r.insert(0, deepcopy(props))
+
+
+def create_cover_document(fields, *, template_path=None):
+    """生成单页材料册样式封面。fields 用封面栏名作键，未提供的值留空。"""
+    if template_path is None:
+        repo_root = Path(os.environ.get('CSU_REPORT_ROOT') or
+                         (Path(__file__).resolve().parent / '../../..').resolve())
+        template_path = repo_root / 'resource' / _COVER_FILENAME
+    if not Path(template_path).is_file():
+        raise FileNotFoundError(f'找不到封面模板: {template_path}。请使用 run_report.py 或指定 template_path。')
+
+    doc = Document(str(template_path))
+    if len(doc.sections) != 1 or len(doc.tables) != 1:
+        raise CoverLayoutError('封面应使用仓库中的附件7：单页、一个信息表。')
+    fill_cover_fields(doc, {**dict.fromkeys(_COVER_LABELS), **fields})
+    _embed_cover_banner(doc)
+    doc.core_properties._element.clear()
+    for rel_id, rel in list(doc.part.package.rels.items()):
+        if rel.reltype in (RT.EXTENDED_PROPERTIES, RT.CUSTOM_PROPERTIES):
+            del doc.part.package.rels[rel_id]
+    for rel_id, rel in list(doc.part.rels.items()):
+        if rel.reltype == RT.CUSTOM_XML:
+            doc.part.drop_rel(rel_id)
+    return doc
+
+
+def _embed_cover_banner(doc):
+    """把附件7的校名横幅转为内嵌图，并移除纸张范围外的重复校徽。"""
+    if len(doc.inline_shapes) == 1 and not doc.element.xpath('.//w:pict'):
+        return
+    pictures = [
+        (run, picture)
+        for paragraph in doc.paragraphs
+        for run in paragraph.runs
+        for picture in run._r.findall(qn('w:pict'))
+    ]
+    if len(pictures) != 2:
+        raise ValueError('附件7封面模板的校徽或校名横幅缺失。')
+    banner_run, banner = pictures[-1]
+    image_tag = '{urn:schemas-microsoft-com:vml}imagedata'
+    image = banner.find(f'.//{image_tag}')
+    if image is None or image.get(qn('r:id')) not in doc.part.related_parts:
+        raise ValueError('附件7校名横幅没有可用的内嵌图片。')
+    banner_blob = doc.part.related_parts[image.get(qn('r:id'))].blob
+    old_image_ids = {
+        image.get(qn('r:id'))
+        for _, picture in pictures
+        for image in picture.iter(image_tag)
+    }
+    for run, picture in pictures:
+        run._r.remove(picture)
+    for rel_id in old_image_ids.intersection(doc.part.rels):
+        doc.part.drop_rel(rel_id)
+
+    shape = banner_run.add_picture(io.BytesIO(banner_blob), width=Pt(316.15), height=Pt(83.25))
+    shape._inline.docPr.set('descr', '中南大学校徽及中英文校名')
+
+
+def create_report_document(cover_fields=None, *, template_path=None):
+    """初始化正文；传入封面字段时，先生成封面并建立独立的正文分节。"""
+    if cover_fields is not None:
+        doc = create_cover_document(cover_fields, template_path=template_path)
+        doc.add_section()
+        for level in range(1, 10):
+            name = f'Heading {level}'
+            if name not in doc.styles:
+                style = doc.styles.add_style(name, WD_STYLE_TYPE.PARAGRAPH, builtin=True)
+                style.base_style = doc.styles['Normal']
+                style.paragraph_format.keep_with_next = True
+                style.paragraph_format.keep_together = True
+                outline = OxmlElement('w:outlineLvl')
+                outline.set(qn('w:val'), str(level - 1))
+                style.element.get_or_add_pPr().append(outline)
+        return doc
+
+    doc = Document()
+    section = doc.sections[0]
+    section.page_width = Cm(21.0)
+    section.page_height = Cm(29.7)
+    section.top_margin = Cm(2.5)
+    section.bottom_margin = Cm(2.5)
+    section.left_margin = Cm(3.0)
+    section.right_margin = Cm(2.0)
+
+    style = doc.styles['Normal']
+    style.font.name = FONTS['simsun']
+    style.font.size = Pt(SIZES['小四'])
+    style.paragraph_format.line_spacing = 1.5
+    style.element.get_or_add_rPr().rFonts.set(qn('w:eastAsia'), FONTS['simsun'])
+    return doc
+
+
 def add_heading_styled(doc, text, level=1):
     """添加带 CSU 规范样式的标题。
 
@@ -92,7 +227,7 @@ def add_heading_styled(doc, text, level=1):
             child.tag.endswith('}br') and child.get(qn('w:type')) == 'page'
             for run in prev.runs for child in run._element
         )
-        if not has_break:
+        if not has_break and not prev._p.xpath('./w:pPr/w:sectPr'):
             doc.add_page_break()
 
     p = doc.add_heading(text, level=level)
@@ -627,7 +762,7 @@ def add_section_break(doc, header_title='', is_front_matter=False):
     return new_section
 
 
-def add_page_numbering(section, header_title='', is_front_matter=False):
+def add_page_numbering(section, header_title='', is_front_matter=False, *, page_cache=None, total_pages=None):
     """为 section 添加页眉页脚。
 
     页眉：左对齐"中南大学" + 右对齐制表符 + 报告标题
@@ -637,22 +772,33 @@ def add_page_numbering(section, header_title='', is_front_matter=False):
         section: docx Section 对象
         header_title: 页眉右侧文字（如论文标题）
         is_front_matter: True 用罗马数字页码，False 用"第X页 共Y页"
+        page_cache: 已验证的本节首页显示值；未知时用破折号
+        total_pages: 已验证的文档总页数；未知时用破折号
     """
     # --- 页脚 ---
     footer = section.footer
     footer.is_linked_to_previous = False
     p = footer.paragraphs[0] if footer.paragraphs else footer.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    settings = footer.part.package.main_document_part.settings.element
+    update_fields = settings.find(qn('w:updateFields'))
+    if update_fields is None:
+        update_fields = OxmlElement('w:updateFields')
+        settings.insert_element_before(
+            update_fields, 'w:hdrShapeDefaults', 'w:footnotePr', 'w:endnotePr', 'w:compat',
+            'w:docVars', 'w:rsids', 'm:mathPr', 'w:themeFontLang', 'w:clrSchemeMapping',
+        )
+    update_fields.set(qn('w:val'), 'true')
 
     if is_front_matter:
-        _insert_field(p, 'PAGE \\* ROMAN')
+        _insert_field(p, 'PAGE \\* ROMAN', page_cache)
     else:
         r = p.add_run('第')
         set_run_font(r, cn_font=FONTS['simsun'], size=SIZES['小五'])
-        _insert_field(p, 'PAGE')
+        _insert_field(p, 'PAGE', page_cache)
         r2 = p.add_run('页 共')
         set_run_font(r2, cn_font=FONTS['simsun'], size=SIZES['小五'])
-        _insert_field(p, 'NUMPAGES')
+        _insert_field(p, 'NUMPAGES', total_pages)
         r3 = p.add_run('页')
         set_run_font(r3, cn_font=FONTS['simsun'], size=SIZES['小五'])
 
@@ -684,10 +830,11 @@ def add_page_numbering(section, header_title='', is_front_matter=False):
     set_east_asian_font(r_right, FONTS['simhei'])
 
 
-def _insert_field(paragraph, field_code):
+def _insert_field(paragraph, field_code, cached_value=None):
     """在段落中插入 Word 域代码（如 PAGE、NUMPAGES）。"""
     fld_begin = OxmlElement('w:fldChar')
     fld_begin.set(qn('w:fldCharType'), 'begin')
+    fld_begin.set(qn('w:dirty'), 'true')
     run1 = paragraph.add_run()
     run1._element.append(fld_begin)
 
@@ -702,7 +849,8 @@ def _insert_field(paragraph, field_code):
     run_sep = paragraph.add_run()
     run_sep._element.append(fld_sep)
 
-    paragraph.add_run(' ')
+    result = paragraph.add_run(str(cached_value) if cached_value is not None else '—')
+    set_run_font(result, cn_font=FONTS['simsun'], size=SIZES['小五'])
 
     fld_end = OxmlElement('w:fldChar')
     fld_end.set(qn('w:fldCharType'), 'end')
@@ -780,42 +928,7 @@ def set_academic_matplotlib_style():
 def main():
     """主流程。取消注释并填充具体内容。"""
     set_academic_matplotlib_style()
-    doc = Document()
-
-    # ----------------------------------------------------------
-    # 1. 页面设置（固定值，不要修改）
-    # ----------------------------------------------------------
-    section = doc.sections[0]
-    section.page_width = Cm(21.0)
-    section.page_height = Cm(29.7)
-    section.top_margin = Cm(2.5)
-    section.bottom_margin = Cm(2.5)
-    section.left_margin = Cm(3.0)
-    section.right_margin = Cm(2.0)
-
-    # 默认段落样式
-    style = doc.styles['Normal']
-    style.font.name = FONTS['simsun']
-    style.font.size = Pt(SIZES['小四'])
-    style.paragraph_format.line_spacing = 1.5
-    rPr = style.element.get_or_add_rPr()
-    rFonts = rPr.find(qn('w:rFonts'))
-    if rFonts is None:
-        rFonts = parse_xml(f'<w:rFonts {nsdecls("w")}/>')
-        rPr.insert(0, rFonts)
-    rFonts.set(qn('w:eastAsia'), FONTS['simsun'])
-
-    # ----------------------------------------------------------
-    # 2. 封面页（跳过，用户手动处理）
-    # ----------------------------------------------------------
-    # 封面页请从官方模板复制，此处不生成。
-    # 如需占位提示，取消下面的注释：
-    # p = doc.add_paragraph()
-    # p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    # p.paragraph_format.space_before = Pt(120)
-    # run = p.add_run('【封面页请从官方模板复制】')
-    # run.font.color.rgb = RGBColor(255, 0, 0)
-    # doc.add_page_break()
+    doc = create_report_document({'题目': '报告题目'})
 
     # ----------------------------------------------------------
     # 3. 摘要（如有）
@@ -827,8 +940,8 @@ def main():
     # ----------------------------------------------------------
     # 4. 正文章节（按需添加）
     # ----------------------------------------------------------
-    # add_heading_styled(doc, '第一章 标题', level=1)
-    # add_body_text(doc, '正文内容...')
+    add_heading_styled(doc, '第一章 标题', level=1)
+    add_body_text(doc, '正文内容...')
 
     # add_heading_styled(doc, '1.1 二级标题', level=2)
     # add_body_text(doc, '正文内容...')
