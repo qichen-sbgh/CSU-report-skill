@@ -28,7 +28,7 @@ import numpy as np
 from docx import Document
 from docx.enum.style import WD_STYLE_TYPE
 from docx.shared import Pt, Cm, RGBColor
-from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_LINE_SPACING
 from docx.opc.constants import RELATIONSHIP_TYPE as RT
 from docx.oxml.ns import qn, nsdecls
 from docx.oxml import parse_xml, OxmlElement
@@ -60,6 +60,7 @@ ACADEMIC_COLORS = ['#2E5E8E', '#E8594F', '#4DAF4A', '#984EA3', '#FF7F00']
 
 _COVER_FILENAME = '附件7：中南大学毕业论文（设计）材料册封面.docx'
 _COVER_LABELS = ('题目', '学生', '学号', '专业班级', '指导教师', '学院')
+_COVER_TITLE_BOOKMARK = 'CSUReportCoverTitle'
 
 
 class CoverLayoutError(ValueError):
@@ -91,6 +92,58 @@ def set_run_font(run, cn_font='SimSun', en_font='Times New Roman', size=12, bold
     set_east_asian_font(run, cn_font)
 
 
+def _fill_cover_title(doc, table, value):
+    title = ' '.join(str(value).split()) if value is not None else ''
+    paragraphs_by_element = {paragraph._p: paragraph for paragraph in doc.paragraphs}
+    cover_elements = set(table._tbl.itersiblings(preceding=True))
+    paragraphs = [paragraph for element, paragraph in paragraphs_by_element.items() if element in cover_elements]
+    heading = next((
+        paragraph for paragraph in paragraphs
+        if paragraph._p.xpath(f'./w:bookmarkStart[@w:name="{_COVER_TITLE_BOOKMARK}"]')
+    ), None)
+    if heading is None:
+        placeholders = [paragraph for paragraph in paragraphs if paragraph.text.strip() == '报告']
+        if len(placeholders) != 1 or not title:
+            return
+        heading = placeholders[0]
+        bookmark_ids = [int(node.get(qn('w:id'))) for node in doc.element.xpath('//w:bookmarkStart')]
+        bookmark_id = str(max(bookmark_ids, default=-1) + 1)
+        start = OxmlElement('w:bookmarkStart')
+        start.set(qn('w:id'), bookmark_id)
+        start.set(qn('w:name'), _COVER_TITLE_BOOKMARK)
+        heading.runs[0]._r.addprevious(start)
+        end = OxmlElement('w:bookmarkEnd')
+        end.set(qn('w:id'), bookmark_id)
+        heading._p.append(end)
+
+    runs = heading.runs
+    run = runs[0] if runs else heading.add_run()
+    for extra in runs[1:]:
+        extra.text = ''
+    run.text = title or '报告'
+    set_run_font(run, cn_font=FONTS['simhei'], size=28 if title else 36, bold=bool(title))
+    heading.paragraph_format.line_spacing = Pt(36 if title else 40)
+    heading.paragraph_format.line_spacing_rule = WD_LINE_SPACING.EXACTLY
+    heading.paragraph_format.keep_together = True
+
+    for spacer in paragraphs[paragraphs.index(heading) + 1:]:
+        if spacer.text.strip() or spacer._p.xpath('./w:pPr/w:sectPr | .//w:drawing | .//w:pict | .//w:fldChar'):
+            continue
+        spacer.paragraph_format.line_spacing = Pt(8) if title else Pt(40 if spacer.text else 20)
+        spacer.paragraph_format.line_spacing_rule = (
+            WD_LINE_SPACING.EXACTLY if title or spacer.text else WD_LINE_SPACING.AT_LEAST
+        )
+
+    for element in table._tbl.itersiblings():
+        spacer = paragraphs_by_element.get(element)
+        if spacer is None or spacer.text or element.xpath('./w:pPr/w:sectPr | ./w:r/*[not(self::w:rPr)]'):
+            break
+        layout = spacer.paragraph_format
+        if layout.line_spacing_rule != WD_LINE_SPACING.EXACTLY or layout.line_spacing not in (Pt(2), Pt(20), Pt(26)):
+            break
+        layout.line_spacing = Pt(2 if title else 26 if spacer.alignment == WD_ALIGN_PARAGRAPH.CENTER else 20)
+
+
 def fill_cover_fields(doc, fields):
     """更新附件 7 封面的指定字段，保留未提供的字段和正文。"""
     unknown = fields.keys() - set(_COVER_LABELS)
@@ -99,7 +152,8 @@ def fill_cover_fields(doc, fields):
 
     if not doc.tables:
         raise CoverLayoutError('未找到附件7封面的信息表。')
-    rows = doc.tables[0].rows
+    table = doc.tables[0]
+    rows = table.rows
     labels = tuple(''.join(row.cells[0].text.split()) for row in rows if len(row.cells) == 2)
     if len(rows) != len(_COVER_LABELS) or labels != _COVER_LABELS:
         raise CoverLayoutError('附件7封面模板的信息表格式不匹配。')
@@ -121,6 +175,8 @@ def fill_cover_fields(doc, fields):
             run = paragraph.add_run(str(value))
             for props in paragraph._p.xpath('./w:pPr/w:rPr'):
                 run._r.insert(0, deepcopy(props))
+    if '题目' in fields:
+        _fill_cover_title(doc, table, fields['题目'])
 
 
 def create_cover_document(fields, *, template_path=None):

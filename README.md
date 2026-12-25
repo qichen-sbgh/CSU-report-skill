@@ -93,7 +93,7 @@ python skills/csu-report/scripts/run_report.py <脚本路径> [输出目录]
 
 执行器为复制到其他目录的脚本定位仓库内的附件 7，捕获输出并检测新生成的 `.docx` 文件（默认超时 60 秒）。只运行可信的脚本。
 
-使用 `create_report_document({'题目': '报告题目'})` 生成封面与正文分节；可选字段为 `学生`、`学号`、`专业班级`、`指导教师`、`学院`。不需要封面时用 `create_report_document()`；只要一页封面时用 `create_cover_document(fields)`。直接运行已复制的脚本时，可在函数调用中传入 `template_path` 指向附件 7。
+使用 `create_report_document({'题目': '报告题目'})` 生成封面与正文分节。`题目` 同时显示为封面主标题和信息表中的题目；`csucli report fill` 补填 `题目` 时也同步更新两处。可选字段为 `学生`、`学号`、`专业班级`、`指导教师`、`学院`。不需要封面时用 `create_report_document()`；只要一页封面时用 `create_cover_document(fields)`。直接运行已复制的脚本时，可在函数调用中传入 `template_path` 指向附件 7。
 
 ---
 
